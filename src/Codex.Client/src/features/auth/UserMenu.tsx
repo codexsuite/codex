@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { logout } from '@codex/core/api/auth';
 import { useMe } from '../../api/authQueries';
 import { shellTestIds } from '../../shell/shellTestIds';
-import { accountLink, aiSettingsLink, usersLink } from './links';
+import { accountLink, aiSettingsLink, backupsLink, usersLink } from './links';
 import { authTestIds } from './testIds';
 
 // The mockup's `.avatar` at the end of every bar: the signed-in user's initials in a 22px accent-soft circle, opening
-// Account, AI, Users (admins only) and Sign out. Nothing renders until /api/auth/me has answered.
+// Account, AI, Users and Backups (admins only) and Sign out. Nothing renders until /api/auth/me has answered.
 export function UserMenu() {
   const me = useMe();
   const [open, setOpen] = useState(false);
@@ -89,15 +89,26 @@ export function UserMenu() {
             AI
           </Link>
           {user.isAdmin && (
-            <Link
-              role="menuitem"
-              to={usersLink()}
-              data-testid={authTestIds.userMenuUsers}
-              className={item}
-              onClick={() => setOpen(false)}
-            >
-              Users
-            </Link>
+            <>
+              <Link
+                role="menuitem"
+                to={usersLink()}
+                data-testid={authTestIds.userMenuUsers}
+                className={item}
+                onClick={() => setOpen(false)}
+              >
+                Users
+              </Link>
+              <Link
+                role="menuitem"
+                to={backupsLink()}
+                data-testid={authTestIds.userMenuBackups}
+                className={item}
+                onClick={() => setOpen(false)}
+              >
+                Backups
+              </Link>
+            </>
           )}
           <button
             role="menuitem"

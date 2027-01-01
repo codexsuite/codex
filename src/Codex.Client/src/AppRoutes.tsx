@@ -5,6 +5,7 @@ import { LoginPage } from './features/auth/LoginPage';
 import { PasswordPage } from './features/auth/PasswordPage';
 import { AiSettingsPage } from './features/ai/AiSettingsPage';
 import { UsersPage } from './features/auth/UsersPage';
+import { BackupsPage } from './features/backups/BackupsPage';
 import { LayoutPage } from './features/layout/LayoutPage';
 import { LibraryPage } from './features/library/LibraryPage';
 import { PlanPage } from './features/plan/PlanPage';
@@ -27,6 +28,7 @@ const routes: RouteObject[] = [
       { path: 'account/password', element: <PasswordPage /> },
       { path: 'settings/ai', element: <AiSettingsPage /> },
       { path: 'settings/users', element: <UsersPage /> },
+      { path: 'settings/backups', element: <BackupsPage /> },
       {
         path: 'books/:bookId',
         element: <BookWorkspace />,
