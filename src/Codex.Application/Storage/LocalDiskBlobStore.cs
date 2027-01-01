@@ -1,3 +1,4 @@
+using System.Text;
 using Codex.Contracts.Storage;
 
 namespace Codex.Application.Storage;
@@ -33,8 +34,13 @@ public sealed class LocalDiskBlobStore : IBlobStore
             await using (var file = new FileStream(written, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
             {
                 await content.CopyToAsync(file, cancellationToken);
+                await FlushToDiskAsync(file, cancellationToken);
             }
-            await File.WriteAllTextAsync(type, contentType, cancellationToken);
+            await using (var file = new FileStream(type, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await file.WriteAsync(Encoding.UTF8.GetBytes(contentType), cancellationToken);
+                await FlushToDiskAsync(file, cancellationToken);
+            }
             // The content type first: whoever finds the blob under its key finds its type too.
             File.Move(type, path + ContentTypeSuffix, overwrite: true);
             File.Move(written, path, overwrite: true);
@@ -45,6 +51,13 @@ public sealed class LocalDiskBlobStore : IBlobStore
             File.Delete(written);
             File.Delete(type);
         }
+    }
+
+    // On disk before the rename: a power cut must not leave a key with partial bytes, which the next backup would keep.
+    private static async Task FlushToDiskAsync(FileStream file, CancellationToken cancellationToken)
+    {
+        await file.FlushAsync(cancellationToken);
+        file.Flush(flushToDisk: true);
     }
 
     public async Task<BlobContent?> GetAsync(string key, CancellationToken cancellationToken)
