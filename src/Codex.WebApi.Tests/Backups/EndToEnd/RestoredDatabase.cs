@@ -9,6 +9,8 @@ namespace Codex.WebApi.Tests.Backups.EndToEnd;
 // A new, empty database that pg_restore has filled from a dump. Disposing drops it.
 public sealed class RestoredDatabase : IAsyncDisposable
 {
+    private static readonly TimeSpan RestoreLimit = TimeSpan.FromSeconds(60);
+
     private readonly NpgsqlConnectionStringBuilder _server;
 
     private RestoredDatabase(NpgsqlConnectionStringBuilder server) => _server = server;
@@ -24,7 +26,17 @@ public sealed class RestoredDatabase : IAsyncDisposable
         var restored = new RestoredDatabase(new NpgsqlConnectionStringBuilder(serverOf) { Database = name });
         await restored.OnServerAsync(
             $"CREATE DATABASE \"{name}\" TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LOCALE '{CodexDatabase.Locale}'");
-        await restored.RestoreAsync(dump);
+        try
+        {
+            await restored.RestoreAsync(dump);
+        }
+        catch
+        {
+            // The caller never gets the object, so nobody else would drop the database.
+            await restored.DisposeAsync();
+            throw;
+        }
+
         return restored;
     }
 
@@ -67,8 +79,18 @@ public sealed class RestoredDatabase : IAsyncDisposable
         start.Environment["PGUSER"] = _server.Username;
         start.Environment["PGPASSWORD"] = _server.Password;
         using var process = Process.Start(start)!;
-        var error = await process.StandardError.ReadToEndAsync();
-        await process.WaitForExitAsync();
-        process.ExitCode.ShouldBe(0, error);
+        var error = process.StandardError.ReadToEndAsync();
+        using var limit = new CancellationTokenSource(RestoreLimit);
+        try
+        {
+            await process.WaitForExitAsync(limit.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw new TimeoutException($"pg_restore was still running after {RestoreLimit.TotalSeconds} s and was killed.");
+        }
+
+        process.ExitCode.ShouldBe(0, await error);
     }
 }

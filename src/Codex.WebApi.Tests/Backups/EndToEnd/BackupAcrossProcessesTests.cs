@@ -13,6 +13,7 @@ using Codex.WebApi.Tests.Print;
 using Dapper;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Backups;
+using ShipLean.Backups.Schedule;
 
 namespace Codex.WebApi.Tests.Backups.EndToEnd;
 
@@ -49,22 +50,39 @@ public class BackupAcrossProcessesTests
     [Test]
     public async Task Backup_WhenWebAndTwoWorkersRun_ShouldRunOnce()
     {
+        var stalled = new StalledBlobStore(new LocalDiskBlobStore(_blobs), SeedKeyWithoutFile);
         await using var web = Start(CodexRole.Web);
-        await using var first = Start(CodexRole.Worker);
-        await using var second = Start(CodexRole.Worker);
+        await using var first = Start(CodexRole.Worker, services => services.AddSingleton<IBlobStore>(stalled));
         await BackupTestRuns.SaveFolderSettingsAsync(web, _destination);
-
-        var runId = await PressAsync(web);
-
-        var run = await BackupTestRuns.WaitForAsync(web, runId);
-        (run.Error, run.State).ShouldBe((null, BackupRunState.Succeeded));
-        // Longer than two of the queue's polls, so that the other worker has looked again.
-        await using var db = await _database.OpenAsync();
-        await BackupTestRuns.HoldsForAsync(TimeSpan.FromSeconds(6), async () =>
+        try
         {
-            (await db.QueryAsync<Guid>("SELECT id FROM backup_run")).ShouldHaveSingleItem().ShouldBe(runId);
-            RestoreGuide.DatabaseBackups(_destination).ShouldHaveSingleItem();
-        });
+            var runId = await PressAsync(web);
+            // The first worker is now mid-run. The second starts here, so the queued row can't be its own.
+            await stalled.Reached;
+            await using var second = Start(CodexRole.Worker);
+
+            var refused = await second.Services.GetRequiredService<InProcessBackupTrigger>().RequestAsync(
+                BackupTriggerKind.Scheduled, null, TimeProvider.System.GetUtcNow(), CancellationToken.None);
+
+            refused.Refusal.ShouldBe(BackupRefusal.Busy);
+            stalled.Release();
+            var run = await BackupTestRuns.WaitForAsync(web, runId);
+            (run.Error, run.State).ShouldBe((null, BackupRunState.Succeeded));
+            // Longer than two of the queue's polls, so that both workers have looked again.
+            await using var db = await _database.OpenAsync();
+            await BackupTestRuns.HoldsForAsync(TimeSpan.FromSeconds(6), async () =>
+            {
+                // The refused request may be noted as Skipped, which is a run that never ran.
+                (await db.QueryAsync<Guid>("SELECT id FROM backup_run WHERE state <> 'Skipped'"))
+                    .ShouldHaveSingleItem().ShouldBe(runId);
+                RestoreGuide.DatabaseBackups(_destination).ShouldHaveSingleItem();
+            });
+        }
+        finally
+        {
+            // Before the hosts stop, which would otherwise wait for the held run.
+            stalled.Release();
+        }
     }
 
     [Test]
@@ -157,7 +175,8 @@ public class BackupAcrossProcessesTests
     }
 
     // The folders belong to the test, not to whichever host stops first.
-    private CodexHost Start(string role) => CodexHost.Start(
+    private CodexHost Start(string role, Action<IServiceCollection>? services = null) => CodexHost.Start(
         _database.ConnectionString,
+        services,
         options: new CodexHostOptions { Role = role, BlobRoot = _blobs, DeletesFolders = false });
 }
