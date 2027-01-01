@@ -99,7 +99,7 @@ function SettingsForm({ view }: { view: Backups }) {
           <button
             type="submit"
             data-testid={ids.save}
-            className={`${primaryButton} disabled:opacity-50`}
+            className={primaryButton}
             disabled={!submittable}
           >
             Save

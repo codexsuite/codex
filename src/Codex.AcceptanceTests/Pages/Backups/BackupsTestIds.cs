@@ -1,7 +1,9 @@
+using System.Text.RegularExpressions;
+
 namespace Codex.AcceptanceTests.Pages.Backups;
 
 // Mirror of src/Codex.Client/src/features/backups/testIds.ts (prefix backups-).
-public static class BackupsTestIds
+public static partial class BackupsTestIds
 {
     public const string Page = "backups-page";
     public const string Pill = "backups-pill";
@@ -21,6 +23,9 @@ public static class BackupsTestIds
     public const string Saved = "backups-saved";
     public const string Runs = "backups-runs";
     public const string NoRuns = "backups-no-runs";
+
+    [GeneratedRegex("^backups-run-[0-9a-f-]{36}$")]
+    public static partial Regex RunRow();
 
     public static string Provider(string provider) => $"backups-provider-{provider}";
 }

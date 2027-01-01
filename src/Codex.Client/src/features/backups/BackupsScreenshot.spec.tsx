@@ -7,7 +7,8 @@ import { AppRoutes } from '../../AppRoutes';
 import { stubShellApi } from '../../test-support/shellStubs';
 import { backupsTestIds as ids } from './testIds';
 
-test.use({ viewport: { width: 1440, height: 900 } });
+// Taller than the page, so the Save row sits at its own place and is not stuck over a panel.
+test.use({ viewport: { width: 1440, height: 1500 } });
 
 const all = sample as Backups;
 const setUp: Backups = {
@@ -34,7 +35,7 @@ async function stub(page: Page, view: Backups) {
 
 async function shoot(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
-  await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+  await expect(page).toHaveScreenshot(`${name}.png`);
 }
 
 test('BackupsPage_WhenSetUp_ShouldMatchScreenshot', async ({ mount, page }) => {
@@ -59,7 +60,7 @@ test('BackupsPage_WhenNotSetUpWithAFolder_ShouldMatchScreenshot', async ({ mount
 });
 
 test('BackupsPage_At360_ShouldMatchScreenshot', async ({ mount, page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
+  await page.setViewportSize({ width: 360, height: 2000 });
   await stub(page, setUp);
   await mount(<AppRoutes />, { hooksConfig: { route: '/settings/backups' } });
   await expect(page.getByTestId(ids.runs)).toBeVisible();

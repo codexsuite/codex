@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace Codex.AcceptanceTests.Pages.Backups;
 
 // /settings/backups.
@@ -25,8 +27,8 @@ public sealed class BackupsScreen(IPage page)
 
     public ILocator NoRuns => page.GetByTestId(BackupsTestIds.NoRuns);
 
-    // The table's body rows, without the message rows under failed runs.
-    public ILocator Runs => page.GetByTestId(BackupsTestIds.Runs).Locator("tbody tr[data-testid]");
+    // One per run, newest first. A run's row is found by its id's shape, so the messages under failed runs aren't counted.
+    public ILocator Runs => page.GetByTestId(BackupsTestIds.RunRow());
 
     public async Task ChooseFolderAsync(string path)
     {
