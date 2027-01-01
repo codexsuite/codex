@@ -12,6 +12,7 @@ public static class AuthTestIds
     public const string UserMenuAccount = "auth-user-menu-account";
     public const string UserMenuAi = "auth-user-menu-ai";
     public const string UserMenuUsers = "auth-user-menu-users";
+    public const string UserMenuBackups = "auth-user-menu-backups";
     public const string UserMenuSignOut = "auth-user-menu-sign-out";
     public const string AccountPage = "auth-account-page";
     public const string AccountDisplayName = "auth-account-display-name";

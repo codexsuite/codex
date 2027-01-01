@@ -9,6 +9,7 @@ export const authTestIds = {
   userMenuAccount: 'auth-user-menu-account',
   userMenuAi: 'auth-user-menu-ai',
   userMenuUsers: 'auth-user-menu-users',
+  userMenuBackups: 'auth-user-menu-backups',
   userMenuSignOut: 'auth-user-menu-sign-out',
   accountPage: 'auth-account-page',
   accountDisplayName: 'auth-account-display-name',
