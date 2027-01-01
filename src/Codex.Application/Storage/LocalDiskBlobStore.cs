@@ -6,6 +6,8 @@ namespace Codex.Application.Storage;
 public sealed class LocalDiskBlobStore : IBlobStore
 {
     private const string ContentTypeSuffix = ".content-type";
+    // A write's own name until it is whole. No key ends in it, and the backup refuses one that does.
+    private const string TempSuffix = ".tmp";
 
     private readonly string _root;
 
@@ -18,12 +20,31 @@ public sealed class LocalDiskBlobStore : IBlobStore
     public async Task PutAsync(string key, Stream content, string contentType, CancellationToken cancellationToken)
     {
         var path = PathFor(key);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        await using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+        if (key.EndsWith(TempSuffix, StringComparison.Ordinal))
         {
-            await content.CopyToAsync(file, cancellationToken);
+            throw new ArgumentException($"'{key}' is not a valid blob key.", nameof(key));
         }
-        await File.WriteAllTextAsync(path + ContentTypeSuffix, contentType, cancellationToken);
+        var folder = Path.GetDirectoryName(path)!;
+        Directory.CreateDirectory(folder);
+        var written = Path.Combine(folder, $"{Guid.NewGuid():N}{TempSuffix}");
+        var type = Path.Combine(folder, $"{Guid.NewGuid():N}{TempSuffix}");
+        try
+        {
+            await using (var file = new FileStream(written, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, useAsync: true))
+            {
+                await content.CopyToAsync(file, cancellationToken);
+            }
+            await File.WriteAllTextAsync(type, contentType, cancellationToken);
+            // The content type first: whoever finds the blob under its key finds its type too.
+            File.Move(type, path + ContentTypeSuffix, overwrite: true);
+            File.Move(written, path, overwrite: true);
+        }
+        finally
+        {
+            // Nothing is there to delete after the renames.
+            File.Delete(written);
+            File.Delete(type);
+        }
     }
 
     public async Task<BlobContent?> GetAsync(string key, CancellationToken cancellationToken)
