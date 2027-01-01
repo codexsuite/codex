@@ -15,10 +15,12 @@ public static partial class BackupsTestIds
     public const string TestResult = "backups-test-result";
     public const string Enabled = "backups-enabled";
     public const string Cron = "backups-cron";
+    public const string CronHint = "backups-cron-hint";
     public const string Keep = "backups-keep";
     public const string Passphrase = "backups-passphrase";
     public const string PassphraseAgain = "backups-passphrase-again";
     public const string Save = "backups-save";
+    public const string SaveDone = "backups-save-done";
     public const string SaveError = "backups-save-error";
     public const string Saved = "backups-saved";
     public const string Runs = "backups-runs";
