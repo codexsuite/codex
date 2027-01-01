@@ -12,10 +12,12 @@ export const backupsKey = ['backups'] as const;
 const inProgress = (view: Backups) =>
   view.state === 'queued' ||
   view.state === 'waiting' ||
+  // A run that stopped half-way: the worker marks it failed within minutes, and only then is a new one allowed.
+  (view.state === 'failing' && !view.canRun) ||
   view.state === 'running' ||
   view.runs.some((run) => run.result === 'queued' || run.result === 'running');
 
-/** `GET /api/admin/backups`: the whole page. It is read again every 3 s while a run is queued or running. */
+/** `GET /api/admin/backups`: the whole page. It is read again every 3 s while a run is queued, running or stopped. */
 export function useBackups(enabled: boolean) {
   return useQuery({
     queryKey: backupsKey,
@@ -31,13 +33,14 @@ export function useBackups(enabled: boolean) {
 const typingPauseMs = 300;
 
 /**
- * The words for a schedule as typed: `saved` for the saved text, else `POST …/schedule` once typing stops. Undefined
- * until the answer for the current text is in; an answer for older text belongs to another key and is never shown.
+ * The words for a schedule as typed: `saved` for the saved text, else `POST …/schedule` once typing stops. `preview` is
+ * undefined until the answer for the current text is in, and `failed` says none is coming; an answer for older text
+ * belongs to another key and is never shown.
  */
 export function useSchedulePreview(
   cron: string,
   saved: BackupSchedule,
-): BackupSchedule | undefined {
+): { preview: BackupSchedule | undefined; failed: boolean } {
   const [settled, setSettled] = useState(cron);
   useEffect(() => {
     const timer = setTimeout(() => setSettled(cron), typingPauseMs);
@@ -50,6 +53,7 @@ export function useSchedulePreview(
     enabled: settled !== saved.cron,
   });
 
-  if (cron === saved.cron) return saved;
-  return cron === settled ? preview.data : undefined;
+  if (cron === saved.cron) return { preview: saved, failed: false };
+  if (cron !== settled) return { preview: undefined, failed: false };
+  return { preview: preview.data, failed: preview.isError };
 }

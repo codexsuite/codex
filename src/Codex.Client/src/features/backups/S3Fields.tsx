@@ -1,6 +1,6 @@
 import type { BackupRegion } from '@codex/core/api/backups';
 import { field } from '../auth/styles';
-import type { BackupDraft } from './backupDraft';
+import { isAddressMissing, type BackupDraft } from './backupDraft';
 import { columns, Field, hintId } from './Field';
 import { backupsTestIds as ids } from './testIds';
 
@@ -20,6 +20,7 @@ export function S3Fields({
   const other = draft.service === 'other';
   const unlisted =
     draft.amazonRegion !== '' && !regions.some((region) => region.code === draft.amazonRegion);
+  const addressMissing = isAddressMissing(draft);
   const plainHttp = /^\s*http:/i.test(draft.endpointUrl);
 
   return (
@@ -51,7 +52,11 @@ export function S3Fields({
             id="backups-endpoint-url"
             label="Address"
             hint={
-              plainHttp ? (
+              addressMissing ? (
+                <span className="text-danger">
+                  Enter the service&apos;s address, such as https://s3.example.com.
+                </span>
+              ) : plainHttp ? (
                 <span data-testid={ids.endpointWarning} className="text-warn">
                   Keys and backups&apos; names are sent unencrypted over http.
                 </span>
@@ -61,7 +66,10 @@ export function S3Fields({
             <input
               id="backups-endpoint-url"
               data-testid={ids.endpointUrl}
-              aria-describedby={plainHttp ? hintId('backups-endpoint-url') : undefined}
+              aria-describedby={
+                addressMissing || plainHttp ? hintId('backups-endpoint-url') : undefined
+              }
+              aria-invalid={addressMissing}
               placeholder="https://s3.example.com"
               autoComplete="off"
               value={draft.endpointUrl}

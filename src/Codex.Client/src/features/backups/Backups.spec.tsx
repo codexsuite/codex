@@ -526,3 +526,251 @@ test('Page_WhenNotAnAdmin_ShouldSayOnlyAdminsAndHaveNoMenuItem', async ({ mount,
   await expect(page.getByTestId(authTestIds.userMenuName)).toBeVisible();
   await expect(page.getByTestId(authTestIds.userMenuBackups)).toHaveCount(0);
 });
+
+test('Address_WhenBlankForAnotherService_ShouldTurnSaveAndTestOff', async ({ mount, page }) => {
+  await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+
+  await page.getByTestId(ids.service).selectOption('other');
+  await page.getByTestId(ids.endpointUrl).fill('   ');
+
+  await expect(page.getByTestId(ids.endpointUrl)).toHaveAccessibleDescription(
+    "Enter the service's address, such as https://s3.example.com.",
+  );
+  await expect(page.getByTestId(ids.save)).toBeDisabled();
+  await expect(page.getByTestId(ids.test)).toBeDisabled();
+  await page.getByTestId(ids.endpointUrl).fill('https://s3.example.com');
+  await expect(page.getByTestId(ids.save)).toBeEnabled();
+  await expect(page.getByTestId(ids.test)).toBeEnabled();
+});
+
+test('Focus_At360By640_ShouldNeverBeUnderTheSaveRow', async ({ mount, page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+  await expect(page.getByTestId(ids.bucket)).toBeVisible();
+  const covered = () =>
+    page.evaluate((saveId) => {
+      const row = document.querySelector(`[data-testid="${saveId}"]`)!.parentElement!;
+      const focused = document.activeElement!;
+      return focused.getBoundingClientRect().bottom > row.getBoundingClientRect().top + 0.5
+        ? focused.getAttribute('data-testid')
+        : null;
+    }, ids.save);
+
+  await page.getByTestId(ids.provider('s3')).focus();
+  const under: string[] = [];
+  let seen = 0;
+  for (; seen < 20; seen++) {
+    await page.keyboard.press('Tab');
+    const id = await page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+    const hidden = await covered();
+    if (hidden !== null) under.push(hidden);
+    if (id === ids.passphraseAgain) break;
+  }
+
+  expect(seen).toBeGreaterThan(8);
+  expect(seen).toBeLessThan(20);
+  expect(under).toEqual([]);
+});
+
+/** Holds a request until `release`, so the test can act while it is on its way. */
+function held() {
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  return { wait, release: () => release() };
+}
+
+for (const movedAway of [false, true]) {
+  test(`Save_WhenDone_MovedAway_${movedAway}_ShouldSayItAndTakeFocusOnlyIfNotMoved`, async ({
+    mount,
+    page,
+  }) => {
+    await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+    const answer = held();
+    await page.route('**/api/admin/backups', async (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      await answer.wait;
+      await route.fulfill({ json: healthy });
+    });
+    const done = page.getByTestId(ids.saveDone);
+    await expect(done).toHaveRole('status');
+
+    await page.getByTestId(ids.prefix).fill('books/');
+    await page.getByTestId(ids.save).click();
+    await expect(page.getByTestId(ids.bucket)).toBeDisabled();
+    const avatar = page.getByTestId(shellTestIds.avatar);
+    if (movedAway) await avatar.focus();
+    answer.release();
+
+    await expect(done).toHaveText('Settings saved.');
+    await expect(movedAway ? avatar : done).toBeFocused();
+    await page.getByTestId(ids.prefix).fill('other/');
+    await expect(done).toHaveText('');
+  });
+}
+
+for (const movedAway of [false, true]) {
+  test(`TestConnection_WhenAnswered_MovedAway_${movedAway}_ShouldReturnFocusOnlyIfNotMoved`, async ({
+    mount,
+    page,
+  }) => {
+    await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+    const answer = held();
+    await page.route('**/api/admin/backups/test', async (route) => {
+      await answer.wait;
+      await route.fulfill({ json: { ok: true, message: 'It works.' } });
+    });
+
+    await page.getByTestId(ids.test).click();
+    await expect(page.getByTestId(ids.test)).toBeDisabled();
+    if (movedAway) await page.getByTestId(ids.keep).focus();
+    answer.release();
+
+    await expect(page.getByTestId(ids.testResult)).toHaveText('It works.');
+    await expect(page.getByTestId(movedAway ? ids.keep : ids.test)).toBeFocused();
+  });
+}
+
+const runAnswers: [string, Backups, number, string][] = [
+  ['Accepted', { ...healthy, state: 'queued', canRun: false }, 202, ids.detail],
+  ['RefusedAndOff', runningView, 409, ids.runError],
+  ['RefusedAndOn', healthy, 409, ids.runNow],
+];
+
+for (const [name, after, status, focused] of runAnswers) {
+  test(`RunNow_When${name}_ShouldPutFocusOnTheButtonOrItsMessage`, async ({ mount, page }) => {
+    await open(
+      page,
+      (route) => mount(<AppRoutes />, { hooksConfig: { route } }),
+      (reads) => (reads === 1 ? healthy : after),
+    );
+    await page.route('**/api/admin/backups/run', (route) =>
+      status === 202
+        ? route.fulfill({ status, json: after })
+        : refusal(status, 'A backup is already running.')(route),
+    );
+
+    await page.getByTestId(ids.runNow).click();
+
+    await expect(page.getByTestId(focused)).toBeFocused();
+  });
+}
+
+test('RunNow_WhenRefusedAndTheStateThenChanges_ShouldDropTheSentence', async ({ mount, page }) => {
+  await page.clock.install();
+  await open(
+    page,
+    (route) => mount(<AppRoutes />, { hooksConfig: { route } }),
+    (reads) => (reads === 2 ? runningView : healthy),
+  );
+  await page.route('**/api/admin/backups/run', refusal(409, 'A backup is already running.'));
+
+  await page.getByTestId(ids.runNow).click();
+  await expect(page.getByTestId(ids.pill)).toHaveText('Backing up');
+  await expect(page.getByTestId(ids.runError)).toBeVisible();
+  await page.clock.runFor(3100);
+
+  await expect(page.getByTestId(ids.pill)).toHaveText('Healthy');
+  await expect(page.getByTestId(ids.runError)).toHaveCount(0);
+});
+
+test('Save_ShouldLeaveNoTypedSecretInComponentState', async ({ mount, page }) => {
+  await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+  await page.route('**/api/admin/backups/test', (route) =>
+    route.fulfill({ json: { ok: true, message: 'It works.' } }),
+  );
+  // Whether any state of the tree on screen holds the text. React has no public way to ask.
+  const holds = (text: string) =>
+    page.evaluate((wanted) => {
+      type Fiber = {
+        child: Fiber | null;
+        sibling: Fiber | null;
+        memoizedState: unknown;
+        stateNode: { current: Fiber };
+      };
+      type Hook = { memoizedState: unknown; next: Hook | null };
+      const host = [document, ...document.querySelectorAll('*')]
+        .flatMap((node) => Object.entries(node))
+        .find(([key]) => key.startsWith('__reactContainer$'))![1] as Fiber;
+      const fibers = [host.stateNode.current];
+      while (fibers.length > 0) {
+        const fiber = fibers.pop()!;
+        for (let hook = fiber.memoizedState as Hook | null; hook?.next !== undefined;) {
+          let json = '';
+          try {
+            json = JSON.stringify(hook.memoizedState) ?? '';
+          } catch {
+            // A ref to a DOM node loops back on itself.
+          }
+          if (json.includes(wanted)) return true;
+          hook = hook.next;
+        }
+        if (fiber.child) fibers.push(fiber.child);
+        if (fiber.sibling) fibers.push(fiber.sibling);
+      }
+      return false;
+    }, text);
+
+  await page.getByTestId(ids.secretKey).fill('made-up-secret');
+  await page.getByTestId(ids.test).click();
+  await expect(page.getByTestId(ids.testResult)).toBeVisible();
+  // It is there while typed, so the search can find it.
+  expect(await holds('made-up-secret')).toBe(true);
+  await page.getByTestId(ids.save).click();
+  await expect(page.getByTestId(ids.saveDone)).toHaveText('Settings saved.');
+
+  expect(await holds('made-up-secret')).toBe(false);
+});
+
+test('TestConnection_WhenTheDraftChangesMeanwhile_ShouldTestAtOnceAndDropTheOldAnswer', async ({
+  mount,
+  page,
+}) => {
+  await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+  const first = held();
+  const ended: string[] = [];
+  await page.route('**/api/admin/backups/test', async (route) => {
+    const old = (route.request().postData() ?? '').includes('/mnt/first');
+    if (old) await first.wait;
+    await route.fulfill({ json: { ok: true, message: old ? 'Old answer.' : 'New answer.' } });
+  });
+  page.on('requestfinished', (request) => ended.push(request.postData() ?? ''));
+
+  await page.getByTestId(ids.provider('folder')).click();
+  await page.getByTestId(ids.folderPath).fill('/mnt/first');
+  await page.getByTestId(ids.test).click();
+  await page.getByTestId(ids.folderPath).fill('/mnt/second');
+  await expect(page.getByTestId(ids.test)).toBeEnabled();
+  await page.getByTestId(ids.test).click();
+  await expect(page.getByTestId(ids.testResult)).toHaveText('New answer.');
+  first.release();
+  await expect.poll(() => ended.some((body) => body.includes('/mnt/first'))).toBe(true);
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+
+  await expect(page.getByTestId(ids.testResult)).toHaveText('New answer.');
+});
+
+test('Schedule_WhenItCannotBeChecked_ShouldSaySo', async ({ mount, page }) => {
+  await open(page, (route) => mount(<AppRoutes />, { hooksConfig: { route } }));
+  await page.route('**/api/admin/backups/schedule', (route) =>
+    route.fulfill({ status: 500, json: { error: 'Broken.', code: 'internal_error' } }),
+  );
+
+  await page.getByTestId(ids.cron).fill('0 3 * * *');
+
+  await expect(page.getByTestId(ids.cronHint)).toHaveText("The schedule couldn't be checked.");
+});
+
+test('Poll_WhenARunStoppedHalfWay_ShouldBringBackUpNowBack', async ({ mount, page }) => {
+  await page.clock.install();
+  const stubs = await open(
+    page,
+    (route) => mount(<AppRoutes />, { hooksConfig: { route } }),
+    (reads) => ({ ...healthy, state: 'failing', canRun: reads > 1 }),
+  );
+
+  await expect(page.getByTestId(ids.runNow)).toBeDisabled();
+  await page.clock.runFor(3100);
+  await expect(page.getByTestId(ids.runNow)).toBeEnabled();
+  await page.clock.runFor(10_000);
+  expect(stubs.reads).toBe(2);
+});

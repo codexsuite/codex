@@ -40,9 +40,15 @@ describe('destinationOf', () => {
   });
 
   it('clears the secret when the access key ID is emptied', () => {
-    const request = destinationOf({ ...draftFrom(view), accessKeyId: '', secretKey: 'typed' });
+    const request = destinationOf({ ...draftFrom(view), accessKeyId: '' });
 
     expect(request.s3).toMatchObject({ accessKeyId: null, secretKey: '' });
+  });
+
+  it('sends a secret typed with no access key ID, for the server to refuse', () => {
+    const request = destinationOf({ ...draftFrom(view), accessKeyId: '', secretKey: 'typed' });
+
+    expect(request.s3).toMatchObject({ accessKeyId: null, secretKey: 'typed' });
   });
 
   it('sends no address and no path style to Amazon S3', () => {
@@ -81,6 +87,17 @@ describe('canSubmit', () => {
 
   it('ignores what was typed for the provider that is not chosen', () => {
     expect(isChanged(start, { ...start, folderPath: '/mnt/x' })).toBe(false);
+  });
+
+  it('needs an address for another S3 service', () => {
+    const other = { ...start, service: 'other' as const, endpointUrl: '  ' };
+
+    expect(canSubmit(start, other, true)).toBe(false);
+    expect(canSubmit(start, { ...other, endpointUrl: 'https://s3.example.com' }, true)).toBe(true);
+    // A folder has no address.
+    expect(canSubmit(start, { ...other, provider: 'folder', folderPath: '/mnt/x' }, true)).toBe(
+      true,
+    );
   });
 
   it('needs the two passphrases to match', () => {

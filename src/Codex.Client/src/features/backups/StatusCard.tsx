@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { runBackup, type Backups, type BackupState } from '@codex/core/api/backups';
 import { ApiRequestError } from '@codex/core/api/client';
 import { backupsKey } from '../../api/backupsQueries';
 import { button } from '../auth/styles';
 import { panel } from './Field';
 import { backupsTestIds as ids } from './testIds';
+import { useFocusWhenDone } from './useFocusWhenDone';
 
 const tones = {
   ok: 'bg-surface-2 text-ok',
@@ -31,11 +32,24 @@ const pills: Record<BackupState, { words: string; tone: keyof typeof tones }> = 
 // The top card: whether backups work, in the server's words, and Back up now.
 export function StatusCard({ view }: { view: Backups }) {
   const queryClient = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
+  // A refusal is about the page as it was read then, and goes when a later read shows another state.
+  const [error, setError] = useState<{ message: string; shown: string } | null>(null);
+  const shown = `${view.state} ${view.canRun}`;
+  const [lastShown, setLastShown] = useState(shown);
+  if (shown !== lastShown) {
+    setLastShown(shown);
+    if (error !== null && error.shown !== shown) setError(null);
+  }
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const detailRef = useRef<HTMLParagraphElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
+  const focusWhenDone = useFocusWhenDone();
   const [asking, setAsking] = useState(false);
   const pill = pills[view.state];
 
   async function backUpNow() {
+    const done = focusWhenDone();
+    let refused: string | null = null;
     setAsking(true);
     setError(null);
     try {
@@ -44,10 +58,17 @@ export function StatusCard({ view }: { view: Backups }) {
       await queryClient.cancelQueries({ queryKey: backupsKey, exact: true });
       queryClient.setQueryData(backupsKey, answer);
     } catch (e) {
-      setError(e instanceof ApiRequestError ? e.message : 'Could not start a backup. Try again.');
+      refused = e instanceof ApiRequestError ? e.message : 'Could not start a backup. Try again.';
       await queryClient.invalidateQueries({ queryKey: backupsKey, exact: true });
     }
+    // From the cache: the page may not have drawn the newest read yet.
+    const now = queryClient.getQueryData<Backups>(backupsKey) ?? view;
+    if (refused !== null) setError({ message: refused, shown: `${now.state} ${now.canRun}` });
     setAsking(false);
+    done(() => {
+      if (now.canRun) return buttonRef.current;
+      return errorRef.current ?? detailRef.current;
+    });
   }
 
   return (
@@ -67,6 +88,7 @@ export function StatusCard({ view }: { view: Backups }) {
           <span className="text-sm text-muted">Save the settings first</span>
         )}
         <button
+          ref={buttonRef}
           type="button"
           data-testid={ids.runNow}
           className={`${button} disabled:opacity-50`}
@@ -76,12 +98,23 @@ export function StatusCard({ view }: { view: Backups }) {
           Back up now
         </button>
       </div>
-      <p data-testid={ids.detail} className="m-0 text-muted [overflow-wrap:anywhere]">
+      <p
+        ref={detailRef}
+        tabIndex={-1}
+        data-testid={ids.detail}
+        className="m-0 text-muted [overflow-wrap:anywhere]"
+      >
         {view.detail}
       </p>
       {error !== null && (
-        <p role="alert" data-testid={ids.runError} className="m-0 text-sm text-danger">
-          {error}
+        <p
+          ref={errorRef}
+          tabIndex={-1}
+          role="alert"
+          data-testid={ids.runError}
+          className="m-0 text-sm text-danger"
+        >
+          {error.message}
         </p>
       )}
       <p className="m-0 rounded bg-surface-2 px-3 py-2">

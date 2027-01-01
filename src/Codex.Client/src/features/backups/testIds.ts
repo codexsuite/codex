@@ -31,6 +31,7 @@ export const backupsTestIds = {
   passphraseMismatch: 'backups-passphrase-mismatch',
   saved: 'backups-saved',
   save: 'backups-save',
+  saveDone: 'backups-save-done',
   saveError: 'backups-save-error',
   runs: 'backups-runs',
   noRuns: 'backups-no-runs',

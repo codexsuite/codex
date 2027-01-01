@@ -66,11 +66,16 @@ export function destinationOf(draft: BackupDraft): BackupDestinationRequest {
       prefix: draft.prefix,
       forcePathStyle: other && draft.forcePathStyle,
       accessKeyId: noKey ? null : draft.accessKeyId,
-      // "" clears the saved secret, null keeps it.
-      secretKey: noKey ? '' : draft.secretKey === '' ? null : draft.secretKey,
+      // "" clears the saved secret, null keeps it. A secret typed with no ID is sent, so the server can refuse it.
+      secretKey: draft.secretKey !== '' ? draft.secretKey : noKey ? '' : null,
     },
     folder: null,
   };
+}
+
+/** Another S3 service with no address. The server reads a blank one as Amazon S3, so it is neither saved nor tested. */
+export function isAddressMissing(draft: BackupDraft): boolean {
+  return draft.provider === 's3' && draft.service === 'other' && draft.endpointUrl.trim() === '';
 }
 
 export function requestOf(draft: BackupDraft): SaveBackupsRequest {
@@ -92,6 +97,7 @@ export function isChanged(start: BackupDraft, draft: BackupDraft): boolean {
 export function canSubmit(start: BackupDraft, draft: BackupDraft, isSetUp: boolean): boolean {
   return (
     isChanged(start, draft) &&
+    !isAddressMissing(draft) &&
     draft.passphrase === draft.passphraseAgain &&
     (isSetUp || draft.passphrase !== '')
   );

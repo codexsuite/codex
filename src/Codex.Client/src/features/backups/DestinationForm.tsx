@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   testBackupDestination,
   type BackupProvider,
@@ -7,11 +7,12 @@ import {
 } from '@codex/core/api/backups';
 import { ApiRequestError } from '@codex/core/api/client';
 import { button } from '../auth/styles';
-import { destinationOf, type BackupDraft } from './backupDraft';
+import { destinationOf, isAddressMissing, type BackupDraft } from './backupDraft';
 import { panel } from './Field';
 import { FolderFields } from './FolderFields';
 import { S3Fields } from './S3Fields';
 import { backupsTestIds as ids } from './testIds';
+import { useFocusWhenDone } from './useFocusWhenDone';
 
 const providers: { value: BackupProvider; words: string }[] = [
   { value: 's3', words: 'S3 bucket' },
@@ -21,32 +22,49 @@ const providers: { value: BackupProvider; words: string }[] = [
 // Where backups go, and Test connection for what is typed now, saved or not.
 export function DestinationForm({
   draft,
+  version,
   regions,
   secretSaved,
   onChange,
 }: {
   draft: BackupDraft;
+  /** Goes up with each change of the destination. */
+  version: number;
   regions: BackupRegion[];
   secretSaved: boolean;
   onChange: (change: Partial<BackupDraft>) => void;
 }) {
-  const destination = destinationOf(draft);
-  const current = JSON.stringify(destination);
-  // The answer is kept with what it was asked about, so it goes as soon as the destination differs.
-  const [tested, setTested] = useState<(BackupTest & { asked: string }) | null>(null);
-  const [testing, setTesting] = useState(false);
+  // The answer is kept with the version it was asked about, so it goes as soon as the destination differs. Never with
+  // the destination itself, which holds the typed secret.
+  const [tested, setTested] = useState<(BackupTest & { version: number }) | null>(null);
+  const [testing, setTesting] = useState<number | null>(null);
+  const latest = useRef(0);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLSpanElement>(null);
+  const focusWhenDone = useFocusWhenDone();
 
   async function test() {
-    setTesting(true);
+    const asked = version;
+    latest.current = asked;
+    const done = focusWhenDone();
+    setTesting(asked);
     setTested(null);
+    let answer: BackupTest;
     try {
-      setTested({ ...(await testBackupDestination(destination)), asked: current });
+      answer = await testBackupDestination(destinationOf(draft));
     } catch (e) {
       const message =
         e instanceof ApiRequestError ? e.message : 'Could not test the destination. Try again.';
-      setTested({ ok: false, message, asked: current });
+      answer = { ok: false, message };
     }
-    setTesting(false);
+    // A newer test is on its way: this answer is for a destination that is gone.
+    if (latest.current !== asked) {
+      done(null);
+      return;
+    }
+    setTested({ ...answer, version: asked });
+    setTesting(null);
+    done(() => (buttonRef.current?.matches(':disabled') ? resultRef.current : buttonRef.current));
   }
 
   return (
@@ -81,17 +99,20 @@ export function DestinationForm({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <button
+          ref={buttonRef}
           type="button"
           data-testid={ids.test}
           className={`${button} disabled:opacity-50`}
-          disabled={testing}
+          disabled={testing === version || isAddressMissing(draft)}
           onClick={() => void test()}
         >
           Test connection
         </button>
         <span role="status" className="min-w-0 [overflow-wrap:anywhere]">
-          {tested !== null && tested.asked === current && (
+          {tested !== null && tested.version === version && (
             <span
+              ref={resultRef}
+              tabIndex={-1}
               data-testid={ids.testResult}
               data-ok={tested.ok}
               className={tested.ok ? 'text-ok' : 'text-danger'}

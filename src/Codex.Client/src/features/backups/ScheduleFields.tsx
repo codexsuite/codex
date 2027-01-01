@@ -22,7 +22,7 @@ export function ScheduleFields({
   saved: BackupSchedule;
   onChange: (change: Partial<BackupDraft>) => void;
 }) {
-  const preview = useSchedulePreview(draft.cron, saved);
+  const { preview, failed } = useSchedulePreview(draft.cron, saved);
 
   return (
     <section className={panel}>
@@ -41,7 +41,15 @@ export function ScheduleFields({
           id="backups-cron"
           label="Schedule (cron, UTC)"
           hint={
-            <span data-testid={ids.cronHint}>{preview === undefined ? '…' : words(preview)}</span>
+            <span data-testid={ids.cronHint}>
+              {preview !== undefined ? (
+                words(preview)
+              ) : failed ? (
+                <span className="text-danger">The schedule couldn&apos;t be checked.</span>
+              ) : (
+                '…'
+              )}
+            </span>
           }
         >
           <input

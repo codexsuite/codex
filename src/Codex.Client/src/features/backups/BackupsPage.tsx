@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { saveBackups, type Backups } from '@codex/core/api/backups';
 import { ApiRequestError } from '@codex/core/api/client';
@@ -10,13 +10,21 @@ import { ErrorState } from '../../shell/ErrorState';
 import { shellTestIds } from '../../shell/shellTestIds';
 import { AuthPageBar } from '../auth/AuthPageBar';
 import { primaryButton } from '../auth/styles';
-import { canSubmit, draftFrom, isChanged, requestOf, type BackupDraft } from './backupDraft';
+import {
+  canSubmit,
+  destinationOf,
+  draftFrom,
+  isChanged,
+  requestOf,
+  type BackupDraft,
+} from './backupDraft';
 import { DestinationForm } from './DestinationForm';
 import { PassphraseFields } from './PassphraseFields';
 import { RecentBackups } from './RecentBackups';
 import { ScheduleFields } from './ScheduleFields';
 import { StatusCard } from './StatusCard';
 import { backupsTestIds as ids } from './testIds';
+import { useFocusWhenDone } from './useFocusWhenDone';
 
 // One form and one Save. The draft is filled from the first read and from a save's answer only, so reading the page
 // again (while a run is going) never touches what is being typed.
@@ -25,16 +33,34 @@ function SettingsForm({ view }: { view: Backups }) {
   const [start, setStart] = useState(() => draftFrom(view));
   const [draft, setDraft] = useState(start);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<{ message: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+  const [destinationVersion, setDestinationVersion] = useState(0);
   const errorRef = useRef<HTMLParagraphElement>(null);
+  const doneRef = useRef<HTMLSpanElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [rowHeight, setRowHeight] = useState(0);
+  const focusWhenDone = useFocusWhenDone();
 
-  const change = (changed: Partial<BackupDraft>) => setDraft((now) => ({ ...now, ...changed }));
+  const change = (changed: Partial<BackupDraft>) => {
+    const next = { ...draft, ...changed };
+    if (JSON.stringify(destinationOf(next)) !== JSON.stringify(destinationOf(draft))) {
+      setDestinationVersion((version) => version + 1);
+    }
+    setDone(false);
+    setDraft((now) => ({ ...now, ...changed }));
+  };
   const submittable = canSubmit(start, draft, view.settings !== null);
   const unsaved = isChanged(start, draft) || draft.passphraseAgain !== '';
 
+  // The Save row sticks over the form's end, so a focused control has to stop short of it. It grows with its words.
   useEffect(() => {
-    errorRef.current?.focus();
-  }, [error]);
+    const row = rowRef.current;
+    if (row === null) return undefined;
+    const observer = new ResizeObserver(() => setRowHeight(row.offsetHeight));
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     if (!unsaved) return undefined;
@@ -46,30 +72,41 @@ function SettingsForm({ view }: { view: Backups }) {
   async function save(event: FormEvent) {
     event.preventDefault();
     if (!submittable) return;
+    const answered = focusWhenDone();
     setSaving(true);
     setError(null);
+    setDone(false);
     try {
       const answer = await saveBackups(requestOf(draft));
       await queryClient.cancelQueries({ queryKey: backupsKey, exact: true });
       queryClient.setQueryData(backupsKey, answer);
       setStart(draftFrom(answer));
       setDraft(draftFrom(answer));
+      // The typed secrets are gone from the draft, so an answer about them no longer holds.
+      setDestinationVersion((version) => version + 1);
+      setDone(true);
+      answered(() => doneRef.current);
     } catch (e) {
-      setError({
-        message: e instanceof ApiRequestError ? e.message : 'Could not save. Try again.',
-      });
+      setError(e instanceof ApiRequestError ? e.message : 'Could not save. Try again.');
+      answered(() => errorRef.current);
     }
     setSaving(false);
   }
 
   return (
-    <form data-testid={ids.form} onSubmit={(event) => void save(event)} noValidate>
+    <form
+      data-testid={ids.form}
+      onSubmit={(event) => void save(event)}
+      noValidate
+      style={{ '--save-row': `${rowHeight}px` } as CSSProperties}
+    >
       <fieldset
         disabled={!view.canSave || saving}
-        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+        className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0 [&_:is(input,select,[type=button])]:scroll-mb-[var(--save-row)]"
       >
         <DestinationForm
           draft={draft}
+          version={destinationVersion}
           regions={view.regions}
           secretSaved={
             view.state !== 'locked' && view.settings?.destination.s3?.hasSecretKey === true
@@ -78,12 +115,15 @@ function SettingsForm({ view }: { view: Backups }) {
         />
         <ScheduleFields draft={draft} saved={view.schedule} onChange={change} />
         <PassphraseFields draft={draft} settings={view.settings} onChange={change} />
-        <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-bg py-2">
-          {view.settings !== null && (
+        <div ref={rowRef} className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-bg py-2">
+          {view.settings !== null && !done && (
             <span data-testid={ids.saved} className="text-muted">
               Saved {view.settings.savedLabel}
             </span>
           )}
+          <span ref={doneRef} role="status" tabIndex={-1} data-testid={ids.saveDone}>
+            {done ? 'Settings saved.' : ''}
+          </span>
           {error !== null && (
             <p
               ref={errorRef}
@@ -92,7 +132,7 @@ function SettingsForm({ view }: { view: Backups }) {
               data-testid={ids.saveError}
               className="m-0 min-w-0 text-sm text-danger [overflow-wrap:anywhere]"
             >
-              {error.message}
+              {error}
             </p>
           )}
           <span className="flex-1" />
