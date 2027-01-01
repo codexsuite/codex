@@ -201,6 +201,22 @@ public class BackupsReadTests : ApiFixture
         page.Runs[0].Message.ShouldBe("The backup stopped before it finished.");
     }
 
+    // The run finishes between the read of its row and the look at the lock.
+    [Test]
+    public async Task Read_WhenARunFinishesAsTheLockIsChecked_ShouldSayOk()
+    {
+        var finishing = new FinishingLock();
+        await using var backups = await BackupAdminHost.StartAsync(ConnectionString, services: finishing.InstallIn);
+        await backups.SaveAsync();
+        finishing.Run = (await backups.RunningAsync(TimeSpan.FromMinutes(2)), backups.Clock.GetUtcNow());
+
+        var page = await backups.ReadAsync();
+
+        finishing.Finished.ShouldBeTrue();
+        page.State.ShouldBe("ok");
+        page.Runs.ShouldHaveSingleItem().Result.ShouldBe("done");
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public async Task Read_WhenAScheduledTimePassed_ShouldSayOverdue(bool succeededBefore)
