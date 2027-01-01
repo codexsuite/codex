@@ -28,7 +28,7 @@ public class J29_BackUpTheServer_Negative : JourneyTest
 
         await backups.SaveAsync();
 
-        await Expect(backups.SaveError).ToBeVisibleAsync();
+        await Expect(backups.SaveError).ToHaveTextAsync("Enter 5 fields: minute, hour, day of month, month and day of week.");
         await Expect(backups.SaveError).ToBeFocusedAsync();
         await Expect(backups.SaveDone).ToHaveTextAsync("");
         await Expect(backups.Folder).ToHaveAttributeAsync("aria-pressed", "true");
@@ -50,7 +50,7 @@ public class J29_BackUpTheServer_Negative : JourneyTest
         await backups.TestAsync();
 
         await Expect(backups.TestResult).ToHaveAttributeAsync("data-ok", "false");
-        await Expect(backups.TestResult).Not.ToHaveTextAsync("");
+        await Expect(backups.TestResult).ToContainTextAsync("doesn't exist");
         Directory.Exists(MissingFolder).ShouldBeFalse("the test made the folder");
     }
 

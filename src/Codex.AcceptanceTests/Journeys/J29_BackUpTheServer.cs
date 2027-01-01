@@ -12,6 +12,7 @@ namespace Codex.AcceptanceTests.Journeys;
 public class J29_BackUpTheServer : JourneyTest
 {
     private const string Passphrase = "a made-up passphrase for J29";
+    private const string Schedule = "30 1 1 1 *";
 
     // Under /tmp: the pg_dump wrapper (PgTools) shares only that.
     private readonly string _folder = Path.Combine("/tmp", "codex-j29", Guid.NewGuid().ToString("N"));
@@ -57,7 +58,8 @@ public class J29_BackUpTheServer : JourneyTest
     public async Task Step3_WhenJdSavesAScheduleAndAPassphrase_ShouldSaySaved()
     {
         await Expect(_backups.Save).ToBeDisabledAsync();
-        await _backups.Cron.FillAsync("30 1 * * *");
+        // Once a year, so no scheduled run joins the journey.
+        await _backups.Cron.FillAsync(Schedule);
         await Expect(_backups.CronHint).ToContainTextAsync("01:30");
         await _backups.SetPassphraseAsync(Passphrase);
 
@@ -65,6 +67,10 @@ public class J29_BackUpTheServer : JourneyTest
 
         await Expect(_backups.SaveDone).ToHaveTextAsync("Settings saved.");
         await Expect(_backups.SaveDone).ToBeFocusedAsync();
+        // The form is filled again from the server's answer, so this is what was saved.
+        await Expect(_backups.Cron).ToHaveValueAsync(Schedule);
+        await Expect(_backups.Enabled).ToBeCheckedAsync();
+        await Expect(_backups.Detail).ToContainTextAsync("01:30");
         await Expect(_backups.Save).ToBeDisabledAsync();
         await Expect(_backups.Passphrase).ToHaveValueAsync("");
         await Expect(_backups.Pill).ToHaveTextAsync("No backups yet");
