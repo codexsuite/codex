@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Codex.Application.Features.Backups.Admin;
 using Codex.Application.Features.Print.Render;
 using Codex.Contracts.Backups;
 using Codex.Contracts.Errors;
@@ -86,6 +87,38 @@ public class BackupsTestConnectionTests : ApiFixture
     }
 
     [Test]
+    public async Task Test_WhenTheLimitPasses_ShouldDisposeAfterTheProbeCleanedUp()
+    {
+        var destinations = new FakeDestinations { CleansUp = true };
+        await using var backups = await StartWithAsync(destinations);
+
+        var answer = TestAsync(backups.Client, Folder("/mnt/made-up-share"));
+        await destinations.Probed.Task;
+        backups.Clock.Advance(TimeSpan.FromSeconds(30));
+
+        (await answer).Ok.ShouldBeFalse();
+        await ShouldDisposeAfterCleaningUpAsync(destinations);
+    }
+
+    // The service itself: the test sees when it has returned.
+    [Test]
+    public async Task Test_WhenTheRequestIsCancelled_ShouldDisposeAfterTheProbeCleanedUp()
+    {
+        var destinations = new FakeDestinations { CleansUp = true };
+        await using var backups = await StartWithAsync(destinations);
+        await using var scope = backups.Host.Services.CreateAsyncScope();
+        var test = scope.ServiceProvider.GetRequiredService<BackupConnectionTest>();
+        using var request = new CancellationTokenSource();
+
+        var answer = test.TestAsync(Folder("/mnt/made-up-share"), request.Token);
+        await destinations.Probed.Task;
+        await request.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(answer);
+        await ShouldDisposeAfterCleaningUpAsync(destinations);
+    }
+
+    [Test]
     public async Task Test_WhenItFailsUnexpectedly_ShouldNameNoSecret()
     {
         using var logs = new LevelledLogs();
@@ -121,6 +154,21 @@ public class BackupsTestConnectionTests : ApiFixture
             "Type the secret key again: the saved one can't be read.",
         ]);
     }
+
+    // The answer has been given and the probe is still removing its test object.
+    private static async Task ShouldDisposeAfterCleaningUpAsync(FakeDestinations destinations)
+    {
+        await ShouldHappenAsync(destinations.Cancelled.Task);
+        destinations.Disposed.ShouldBeFalse();
+
+        destinations.CleanUp.SetResult();
+
+        await ShouldHappenAsync(destinations.Gone.Task);
+        destinations.Steps.ShouldBe("cleaned up, disposed");
+    }
+
+    private static async Task ShouldHappenAsync(Task expected) =>
+        (await Task.WhenAny(expected, Task.Delay(TimeSpan.FromSeconds(10)))).ShouldBe(expected);
 
     private Task<BackupAdminHost> StartWithAsync(FakeDestinations destinations, LevelledLogs? logs = null) =>
         BackupAdminHost.StartAsync(ConnectionString, services: services =>

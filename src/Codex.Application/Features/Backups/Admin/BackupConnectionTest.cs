@@ -21,15 +21,35 @@ public sealed class BackupConnectionTest(
             destination = destination with { S3 = s3 with { SecretKey = saved!.Destination.S3!.SecretKey } };
         }
 
-        using var limit = new CancellationTokenSource(Limit, clock);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        var limit = new CancellationTokenSource(Limit, clock);
+        var either = CancellationTokenSource.CreateLinkedTokenSource(limit.Token, cancellationToken);
+        var token = either.Token;
+
+        // On another thread and left behind at the limit: a hung share blocks in calls that take no cancellation.
+        // The probe's task owns the destination, so a probe left behind still removes its test object before disposal.
+        var probing = Task.Run(
+            async () =>
+            {
+                await using var target = destinations.Create(destination);
+                return await target.ProbeAsync(token);
+            },
+            token);
+
+        // However and whenever the probe ends: a failure after the answer is observed, and only then are the sources freed.
+        _ = probing.ContinueWith(
+            ended =>
+            {
+                _ = ended.Exception;
+                either.Dispose();
+                limit.Dispose();
+            },
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
         try
         {
-            await using var target = destinations.Create(destination);
-            // On another thread and left behind at the limit: a hung share blocks in calls that take no cancellation.
-            var probing = Task.Run(() => target.ProbeAsync(either.Token), either.Token);
-            await Task.WhenAny(probing, Task.Delay(Timeout.InfiniteTimeSpan, either.Token));
-            either.Token.ThrowIfCancellationRequested();
+            await Task.WhenAny(probing, Task.Delay(Timeout.InfiniteTimeSpan, token));
+            token.ThrowIfCancellationRequested();
             var probe = await probing;
             return new BackupTestDto(probe.Ok, probe.Message);
         }

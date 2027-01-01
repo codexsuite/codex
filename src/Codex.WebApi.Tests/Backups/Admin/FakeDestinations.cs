@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ShipLean.Backups;
 
 namespace Codex.WebApi.Tests.Backups.Admin;
@@ -5,7 +6,20 @@ namespace Codex.WebApi.Tests.Backups.Admin;
 // A destination that answers, hangs or throws, and remembers what it was made from.
 public sealed class FakeDestinations : IBackupDestinationFactory, IBackupDestination
 {
+    private readonly ConcurrentQueue<string> _steps = new();
+
     public bool Hangs { get; init; }
+
+    // Waits until it is cancelled, then removes its test object, which takes until CleanUp is set.
+    public bool CleansUp { get; init; }
+
+    public TaskCompletionSource Cancelled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public TaskCompletionSource CleanUp { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public TaskCompletionSource Gone { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public string Steps => string.Join(", ", _steps);
 
     public Exception? Failure { get; init; }
 
@@ -30,6 +44,20 @@ public sealed class FakeDestinations : IBackupDestinationFactory, IBackupDestina
             throw Failure;
         }
 
+        if (CleansUp)
+        {
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            finally
+            {
+                Cancelled.TrySetResult();
+                await CleanUp.Task;
+                _steps.Enqueue("cleaned up");
+            }
+        }
+
         if (Hangs)
         {
             await new TaskCompletionSource().Task;
@@ -49,6 +77,8 @@ public sealed class FakeDestinations : IBackupDestinationFactory, IBackupDestina
     public ValueTask DisposeAsync()
     {
         Disposed = true;
+        _steps.Enqueue("disposed");
+        Gone.TrySetResult();
         return ValueTask.CompletedTask;
     }
 }
