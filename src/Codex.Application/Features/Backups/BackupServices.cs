@@ -1,4 +1,5 @@
 using Codex.Application.Database;
+using Codex.Application.Features.Backups.Files;
 using Codex.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,7 @@ public sealed class BackupServices : IServiceModule
                 ?? throw new InvalidOperationException($"{DatabaseServices.ConnectionKey} is not set."))
             .UseConfigReader<BackupConfigReader>()
             .UseQueuedRuns<BackupRunStore>(runsJobs: true)
+            .UseFiles<BackupFileSource>()
             .AddFolder(KeyFolder);
     }
 
