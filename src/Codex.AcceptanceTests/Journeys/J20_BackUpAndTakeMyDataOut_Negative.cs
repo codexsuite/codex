@@ -6,8 +6,8 @@ using Codex.TestSupport.Fixtures;
 
 namespace Codex.AcceptanceTests.Journeys;
 
-// J20 negative paths, from the seed: a zip that is not a backup, a backup from a newer Codex, cancelling the dialog (none of
-// them writes a book) and Export source while an export of the book runs.
+// J20 negative paths, from the seed: a zip that is not a book export, an export from a newer Codex, cancelling the dialog (none of
+// them writes a book) and Export book while an export of the book runs.
 [TestFixture, Category("J20")]
 public class J20_BackUpAndTakeMyDataOut_Negative : JourneyTest
 {
@@ -19,30 +19,30 @@ public class J20_BackUpAndTakeMyDataOut_Negative : JourneyTest
     {
         await Page.GotoAsync(Links.Library());
         await Page.RunAndWaitForApiAsync("/api/imports/preview", "POST",
-            () => Import.PickFileAsync("codex_zip", "backup.zip", "application/zip", zip));
+            () => Import.PickFileAsync("codex_zip", "book.zip", "application/zip", zip));
     }
 
     [Test, Order(1)]
-    public async Task Step1_WhenTheZipIsNotABackup_ShouldSayAndDisableImport()
+    public async Task Step1_WhenTheZipIsNotABookExport_ShouldSayAndDisableImport()
     {
         var books = await BooksAsync();
 
         await PickAsync(TestZip.Of(("notes/one.md", "# One")));
 
-        await Expect(Page.GetByTestId(ImportTestIds.PreviewError)).ToContainTextAsync("This is not a Codex backup");
+        await Expect(Page.GetByTestId(ImportTestIds.PreviewError)).ToContainTextAsync("This is not a Codex book export");
         await Expect(Import.Run).ToBeDisabledAsync();
         (await BooksAsync()).ShouldBe(books);
         (await ScalarSqlAsync<long>("SELECT count(*) FROM book_import WHERE status = 'importing'")).ShouldBe(0);
     }
 
     [Test, Order(2)]
-    public async Task Step2_WhenTheBackupIsFromANewerCodex_ShouldSayAndDisableImport()
+    public async Task Step2_WhenTheExportIsFromANewerCodex_ShouldSayAndDisableImport()
     {
         var books = await BooksAsync();
 
         await PickAsync(TestZip.Of(("book.json", """{"formatVersion":99,"title":"From the future"}""")));
 
-        await Expect(Page.GetByTestId(ImportTestIds.PreviewError)).ToContainTextAsync("This backup was made by a newer Codex");
+        await Expect(Page.GetByTestId(ImportTestIds.PreviewError)).ToContainTextAsync("This book export was made by a newer Codex");
         await Expect(Import.Run).ToBeDisabledAsync();
         (await BooksAsync()).ShouldBe(books);
     }

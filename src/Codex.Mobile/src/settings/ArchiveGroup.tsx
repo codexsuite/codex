@@ -8,7 +8,7 @@ import type { GroupProps } from './BookGroup';
 import { settingsTestIds } from './testIds';
 
 /**
- * Duplicate and Export source stay on desktop (a copy needs a title dialog and the export is a file to download).
+ * Duplicate and Export book stay on desktop (a copy needs a title dialog and the export is a file to download).
  * Archive is the owner's, confirmed first, and returns to Library; an archived book offers Restore instead.
  */
 export function ArchiveGroup({
@@ -27,7 +27,7 @@ export function ArchiveGroup({
       <Row testID={row('duplicate')} label="Duplicate book" chip="Desktop" disabled />
       <Row
         testID={row('export-source')}
-        label="Export source"
+        label="Export book"
         value=".zip"
         detail="Markdown and Knowledge base, as a file to download"
         chip="Desktop"

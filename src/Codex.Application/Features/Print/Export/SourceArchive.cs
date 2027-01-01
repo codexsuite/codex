@@ -9,8 +9,8 @@ using Npgsql;
 
 namespace Codex.Application.Features.Print.Export;
 
-// The source export / backup (Settings → Archive & export, J20): a .zip Codex can import again (Library → Import → Codex
-// backup). Format version 1:
+// The source export (Settings → Archive & export, J20): a .zip Codex can import again (Library → Import → Codex
+// book). Format version 1:
 //   book.json            the book's fields, series name and number, publication settings (citation style, quote limit, ...)
 //   structure.json       acts, chapters, scenes (each with the `file` that holds its prose), beats, and the scene and beat
 //                        links to Knowledge base entries; table-shaped (column names as the database has them)
@@ -43,7 +43,7 @@ public sealed class SourceArchive(NpgsqlDataSource dataSource) : ISourceArchive
         await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
 
         async Task<string> TextAsync(string sql) =>
-            await connection.ExecuteScalarAsync<string>(new CommandDefinition(sql, new { bookId, formatVersion = BackupFormat.Version }, cancellationToken: cancellationToken)) ?? "null";
+            await connection.ExecuteScalarAsync<string>(new CommandDefinition(sql, new { bookId, formatVersion = SourceArchiveFormat.Version }, cancellationToken: cancellationToken)) ?? "null";
 
         async Task<JsonNode?> NodeAsync(string sql) => JsonNode.Parse(await TextAsync(sql));
 
@@ -184,7 +184,7 @@ public sealed class SourceArchive(NpgsqlDataSource dataSource) : ISourceArchive
             Add(zip, "references.json", Pretty(references));
             Add(zip, "labels.json", Pretty(labels));
             Add(zip, "manifest.json", JsonSerializer.Serialize(
-                new { formatVersion = BackupFormat.Version, title = book["title"]?.GetValue<string>(), author = book["author"]?.GetValue<string>(), scenes = files }, Json));
+                new { formatVersion = SourceArchiveFormat.Version, title = book["title"]?.GetValue<string>(), author = book["author"]?.GetValue<string>(), scenes = files }, Json));
         }
 
         var notes = new List<string>();

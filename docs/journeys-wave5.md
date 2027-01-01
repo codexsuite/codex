@@ -185,7 +185,7 @@ Exists today: Settings → **Archive & export** has **Archive…** (`settings-ar
 
 **B: delete a book for good**
 6. **Library** → *Product Engineering (v1)* → Book settings → Archive it (as in 2).
-7. Library → **Archived** → the book's row ⋯ → **Delete permanently…** (`library-book-menu-<book>` ⋯ → `library-delete-book-<book>`). The dialog says what goes (*3 chapters, 6 scenes, 1,155 words, 0 sources*), links *Export source first* (Book settings → Archive & export; J20) and asks you to type the title (`library-delete-book-title`). **Delete** stays disabled until the title matches. **(proposed:** only an archived book can be deleted; there is no trash period.)
+7. Library → **Archived** → the book's row ⋯ → **Delete permanently…** (`library-book-menu-<book>` ⋯ → `library-delete-book-<book>`). The dialog says what goes (*3 chapters, 6 scenes, 1,155 words, 0 sources*), links *Export book first* (Book settings → Archive & export; J20) and asks you to type the title (`library-delete-book-title`). **Delete** stays disabled until the title matches. **(proposed:** only an archived book can be deleted; there is no trash period.)
 8. Confirm. The book is gone from every list and the palette. `book` rows with that id are 0, and so are its `act`, `chapter`, `scene`, `prose`, `kb_entry`, `reference` rows (`ON DELETE CASCADE`). *Product Engineering* is untouched; its `copied_from_id`, if it pointed here, is set to NULL.
 
 **C: delete a series**
@@ -262,7 +262,7 @@ Exists today: the save bar states *Unsaved*, *Saving…*, *Saved*, *Conflict* an
 **Start:** Book settings. **End:** an export job succeeded with a download.
 **Lane:** L16.1 Manuscript export. **Test:** `J19_ExportAManuscript`.
 
-Exists today: Settings → **Export source** queues a `source` job (`settings-export-source`, `settings-export-status`); the Layout screen has exports for print. New here: the **Export manuscript** dialog and three job kinds. `export_job.kind` only allows `proof`, `print`, `source`, and a non-source job must have a template version (`export_job_template_ck`), so L16.1 adds a migration `<stamp>_L16_manuscript_export.sql` that adds `docx`, `markdown`, `epub` and relaxes the template check for them (additive).
+Exists today: Settings → **Export book** queues a `source` job (`settings-export-source`, `settings-export-status`); the Layout screen has exports for print. New here: the **Export manuscript** dialog and three job kinds. `export_job.kind` only allows `proof`, `print`, `source`, and a non-source job must have a template version (`export_job_template_ck`), so L16.1 adds a migration `<stamp>_L16_manuscript_export.sql` that adds `docx`, `markdown`, `epub` and relaxes the template check for them (additive).
 
 1. **Product Engineering** → Book settings → **Archive & export** → **Export manuscript…** (`settings-export-manuscript`; built in L16.1). **(proposed:** also in Write's ⋯ menu; **not built**, that menu is the Write lane's.) The dialog opens on *Word (.docx)*, *Full manuscript*, both toggles off, and says *3 sources are at risk. This export is not gated.*
 2. Choose **Format** *Word (.docx)*, **Scope** *Full manuscript*, **Include beats** off, **Include summaries** off. Click **Export**.
@@ -288,7 +288,7 @@ Exists today: Settings → **Export source** queues a `source` job (`settings-ex
 
 **Negative path:**
 - Export **Northbound** (0 chapters): the dialog says *Nothing to export. This book has no chapters.* and **Export** is disabled; the API answers 422 `blocked` the same. No job row (R7).
-- A second export of the same kind while one runs: **Export** is disabled with *An export is already running*; `export_job_live_document_uq` (one live job per book and kind, for `docx`, `markdown` and `epub`) answers 409 to a second request; Export source checks the same in the app. **(proposed)**
+- A second export of the same kind while one runs: **Export** is disabled with *An export is already running*; `export_job_live_document_uq` (one live job per book and kind, for `docx`, `markdown` and `epub`) answers 409 to a second request; Export book checks the same in the app. **(proposed)**
 - A failed job (the renderer fails): the row shows *Failed* and the error text and has **Retry**; Retry opens the dialog on the same format, and **Export** makes a new row. (Scope and toggles are not remembered.)
 - Cancel the dialog: no `export_job` row.
 - Scope *Chapter* with no chapter picked: **Export** disabled.
@@ -297,13 +297,13 @@ Exists today: Settings → **Export source** queues a `source` job (`settings-ex
 
 ## J20 · Back up and take my data out
 
-**Goal:** a full backup of one book that Codex can import again, and proof that nothing is lost on the way back.
+**Goal:** a full export of one book that Codex can import again, and proof that nothing is lost on the way back.
 **Start:** Book settings. **End:** Plan of the restored book.
-**Lane:** L16.2 Backup round trip. **Test:** `J20_BackUpAndTakeMyDataOut`.
+**Lane:** L16.2 Book export round trip. **Test:** `J20_BackUpAndTakeMyDataOut`.
 
-Exists today: **Export source** (`settings-export-source`) queues a `source` job and says *Codex can import it again*; the worker that builds the file is a TODO in `ArchiveSection.tsx`. `book_import.source` already allows `codex_zip`. New here: the zip contents, the job finishing, and the Import dialog reading it (`library/importSources.ts` has no *Codex backup* option yet).
+Exists today: **Export book** (`settings-export-source`) queues a `source` job and says *Codex can import it again*; the worker that builds the file is a TODO in `ArchiveSection.tsx`. `book_import.source` already allows `codex_zip`. New here: the zip contents, the job finishing, and the Import dialog reading it (`library/importSources.ts` has no *Codex book* option yet).
 
-1. **Product Engineering** → Book settings → **Export source** → **Export .zip** (one click, no dialog: the button's text says pending AI drafts and images are not included). **(proposed:** a confirm dialog; **changed**, because Layout's and Settings' existing tests click the button once.)
+1. **Product Engineering** → Book settings → **Export book** → **Export .zip** (one click, no dialog: the button's text says pending AI drafts and images are not included). **(proposed:** a confirm dialog; **changed**, because Layout's and Settings' existing tests click the button once.)
 2. The job runs (`settings-export-status` follows it: *Export queued.* → *Export running.* → *Export succeeded.*, polled). **Download** (`settings-export-download`) the zip. Under the status, `settings-export-notes` lists what was left out: *1 pending AI draft is not included · 0 images not included*. The button is disabled while the job is live.
 3. The zip holds **(proposed layout)**:
    - `book.json` (title, author, status, target, series name, citation style and publication settings, `formatVersion: 1`)
@@ -314,9 +314,9 @@ Exists today: **Export source** (`settings-export-source`) queues a `source` job
    - `labels.json` (labels and which scenes carry them)
    - `manifest.json` (title, author, format version, the scene files in order)
    - Not in it: images (`assets/` is **not built**), archived acts, chapters and scenes, prose history, pending AI drafts and their source uses, layout settings, link-check results, the source history.
-4. **Library** → **Import** (`library-import`) → choose **Codex backup (.zip)** (to build, L16.2; `library-import-source-codex_zip`) → pick the file → Next. Step 2 of the dialog shows the mapping: `13,703 words`, and rows for 10 chapters, 15 scenes, 12 Knowledge base entries, 12 sources, 10 cited sources and 4 labels. (Cited is 10, not 11: the pending draft's uses are not in the backup, so *2024 State of DevOps Report* has none.)
+4. **Library** → **Import** (`library-import`) → choose **Codex book (.zip)** (to build, L16.2; `library-import-source-codex_zip`) → pick the file → Next. Step 2 of the dialog shows the mapping: `13,703 words`, and rows for 10 chapters, 15 scenes, 12 Knowledge base entries, 12 sources, 10 cited sources and 4 labels. (Cited is 10, not 11: the pending draft's uses are not in the export, so *2024 State of DevOps Report* has none.)
 5. Import. The new book is titled `Product Engineering` with the suffix ` (restored)` when a book with the title exists. **(proposed)** Plan opens with the import banner (`import-banner`) showing the same counts (*3 acts, 10 chapters, 15 scenes and 13,703 words, plus 12 Knowledge base entries, 12 sources (10 cited) and 4 labels.*).
-6. Check the restored book: **References** reads 5 of 10 cited sources cleared, 3 risks, badge 3 (sign-offs and the Team Topologies request come back; *Accelerate* is cleared here because the draft use that reopened it is not restored), Write shows 12 markers (the original's 15 less the draft's 3), Knowledge base sidebar has 12 entries. **(proposed:** a backup restores sign-offs and permission requests; Duplicate (J26) does not.)
+6. Check the restored book: **References** reads 5 of 10 cited sources cleared, 3 risks, badge 3 (sign-offs and the Team Topologies request come back; *Accelerate* is cleared here because the draft use that reopened it is not restored), Write shows 12 markers (the original's 15 less the draft's 3), Knowledge base sidebar has 12 entries. **(proposed:** a book export brings back sign-offs and permission requests; Duplicate (J26) does not.)
 
 **Data:** `export_job (kind = 'source')`, `asset` (zip), `book_import (source = 'codex_zip', mapping, result)`, then everything the import creates: `book`, `act`, `chapter`, `scene`, `prose`, `beat`, `kb_*`, `reference*`, `label`, `scene_label`. Prose history is not exported, so the restored book has one `import` revision per scene. **(proposed)**
 
@@ -327,10 +327,10 @@ Exists today: **Export source** (`settings-export-source`) queues a `source` job
 - Source book is unchanged after the import.
 
 **Negative path:**
-- Import a file that is not a Codex backup (`notes.zip` with no `book.json`): step 2 shows *This is not a Codex backup: it has no book.json.* and **Import book** stays disabled; no `book_import` row reaches `importing`.
-- Import a backup whose `format version` is newer: *This backup was made by a newer Codex.*
+- Import a file that is not a Codex book export (`notes.zip` with no `book.json`): step 2 shows *This is not a Codex book export: it has no book.json.* and **Import book** stays disabled; no `book_import` row reaches `importing`.
+- Import a book export whose `format version` is newer: *This book export was made by a newer Codex.*
 - Cancel in the dialog: no `book_import` row (the preview writes nothing) and no `book` row.
-- Export source for a book while an export of it runs: the button is disabled and the status reads *Export running.*; the API answers 409.
+- Export book for a book while an export of it runs: the button is disabled and the status reads *Export running.*; the API answers 409.
 
 ---
 
@@ -556,7 +556,7 @@ Arrange in the test: set `remind_at` to one day ago in SQL (time is database-sta
 **Start:** Book settings. **End:** Library.
 **Lane:** L20.1 Publish lifecycle. **Test:** `J26_PublishLifecycle`.
 
-Exists today: status segments (`settings-status-<planning|draft|writing|revising|published>`, `StatusSegments.tsx`), **Duplicate…** (`settings-duplicate`, dialog, `duplicate_book`), **Export source**. Today the status only changes by clicking the segment. New here: the Published confirmation, the snapshot list and the second-edition action.
+Exists today: status segments (`settings-status-<planning|draft|writing|revising|published>`, `StatusSegments.tsx`), **Duplicate…** (`settings-duplicate`, dialog, `duplicate_book`), **Export book**. Today the status only changes by clicking the segment. New here: the Published confirmation, the snapshot list and the second-edition action.
 
 1. **Series** *Tidewater Chronicles* shows `library-series-stat-published` = 1 (Saltmarsh). **Undertow** (Writing) → Book settings → status **Published** (`settings-status-published`).
 2. A dialog opens: *Mark Undertow as published? Words: 1,095. 0 sources at risk. A snapshot of the manuscript is saved.* Confirm. **(proposed:** Published warns about open risks but does not block; the print gate stays on Export for printer.)

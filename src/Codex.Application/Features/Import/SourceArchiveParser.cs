@@ -6,14 +6,14 @@ using Codex.Contracts.Import;
 
 namespace Codex.Application.Features.Import;
 
-// A Codex backup: the .zip the source export writes (SourceArchive documents its layout). It is read into an ImportPlan
-// with the counts the preview shows; BackupWriter creates the new book from the BackupData the plan carries.
-// 400 "This is not a Codex backup" when book.json is missing or unreadable, "This backup was made by a newer Codex"
+// A Codex book export: the .zip the source export writes (SourceArchive documents its layout). It is read into an ImportPlan
+// with the counts the preview shows; SourceArchiveImporter creates the new book from the SourceArchiveData the plan carries.
+// 400 "This is not a Codex book export" when book.json is missing or unreadable, "This book export was made by a newer Codex"
 // when its format version is higher than this one reads. Registered in ImportServices.
-public sealed class CodexBackupParser : IImportParser
+public sealed class SourceArchiveParser : IImportParser
 {
-    private const string What = "Codex backup (.zip)";
-    private const string NotABackup = "This is not a Codex backup";
+    private const string What = "Codex book (.zip)";
+    private const string NotABookExport = "This is not a Codex book export";
 
     public string Source => "codex_zip";
 
@@ -24,25 +24,25 @@ public sealed class CodexBackupParser : IImportParser
         var entries = ImportArchive.Files(archive, What).ToDictionary(e => e.FullName, StringComparer.Ordinal);
         if (!entries.TryGetValue("book.json", out var bookEntry))
         {
-            throw ApiException.Validation($"{NotABackup}: it has no book.json.");
+            throw ApiException.Validation($"{NotABookExport}: it has no book.json.");
         }
 
         ImportArchive.CheckExpansion(entries.Values, What);
-        var book = ReadObject(bookEntry) ?? throw ApiException.Validation($"{NotABackup}: book.json is not a backup's book file.");
+        var book = ReadObject(bookEntry) ?? throw ApiException.Validation($"{NotABookExport}: book.json is not a book export's book file.");
         if (book["formatVersion"] is not JsonValue version || !version.TryGetValue<int>(out var number) || number < 1)
         {
-            throw ApiException.Validation($"{NotABackup}: book.json has no format version.");
+            throw ApiException.Validation($"{NotABookExport}: book.json has no format version.");
         }
 
-        if (number > BackupFormat.Version)
+        if (number > SourceArchiveFormat.Version)
         {
-            throw ApiException.Validation("This backup was made by a newer Codex. Update Codex to restore it.");
+            throw ApiException.Validation("This book export was made by a newer Codex. Update Codex to import it.");
         }
 
         var title = Text(book, "title");
         if (title is null || title.Trim().Length == 0)
         {
-            throw ApiException.Validation($"{NotABackup}: the book has no title.");
+            throw ApiException.Validation($"{NotABookExport}: the book has no title.");
         }
 
         var structure = Optional(entries, "structure.json");
@@ -51,26 +51,26 @@ public sealed class CodexBackupParser : IImportParser
         var labels = Optional(entries, "labels.json");
         foreach (var file in new[] { structure, knowledge, references, labels })
         {
-            BackupDates.CheckFile(file);
+            SourceArchiveDates.CheckFile(file);
         }
 
-        BackupDates.Check(book, "book");
-        BackupDates.CheckFile(book);
+        SourceArchiveDates.Check(book, "book");
+        SourceArchiveDates.CheckFile(book);
         var bodies = new Dictionary<string, string>(StringComparer.Ordinal);
         var words = 0;
         foreach (var scene in Rows(structure, "scenes"))
         {
-            var file = Text(scene, "file") ?? throw ApiException.Validation("The backup lists a scene without a file.");
+            var file = Text(scene, "file") ?? throw ApiException.Validation("The export lists a scene without a file.");
             if (!entries.TryGetValue(file, out var entry) || !file.EndsWith(".md", StringComparison.Ordinal))
             {
-                throw ApiException.Validation($"The backup lists \"{file}\", which is not in the zip.");
+                throw ApiException.Validation($"The export lists \"{file}\", which is not in the zip.");
             }
 
             bodies[file] = System.Text.Encoding.UTF8.GetString(ImportArchive.Read(entry, ImportLimits.MaxTotalBytes, What));
             words += scene["words"] is JsonValue w && w.TryGetValue<int>(out var count) ? count : 0;
         }
 
-        var data = new BackupData(
+        var data = new SourceArchiveData(
             book, structure, knowledge, references, labels, bodies, words,
             Rows(references, "sources").Count(),
             Rows(references, "uses").Select(u => Text(u, "reference_id")).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
@@ -78,7 +78,7 @@ public sealed class CodexBackupParser : IImportParser
         return new ImportPlan(
             zip.Path, entries.Count,
             new ImportBookPlan(title.Trim(), Text(book, "subtitle"), Text(book, "author"), Text(book, "description"), Text(book, "styleGuide")),
-            Acts(structure, bodies), Entries(knowledge), upload.Omitted, Backup: data);
+            Acts(structure, bodies), Entries(knowledge), upload.Omitted, SourceArchive: data);
     }
 
     private static List<ImportActPlan> Acts(JsonObject structure, Dictionary<string, string> bodies)
@@ -119,7 +119,7 @@ public sealed class CodexBackupParser : IImportParser
     }
 
     private static JsonObject Optional(Dictionary<string, ZipArchiveEntry> entries, string name) =>
-        entries.TryGetValue(name, out var entry) ? ReadObject(entry) ?? throw ApiException.Validation($"{NotABackup}: {name} is not readable.") : new JsonObject();
+        entries.TryGetValue(name, out var entry) ? ReadObject(entry) ?? throw ApiException.Validation($"{NotABookExport}: {name} is not readable.") : new JsonObject();
 
     private static JsonObject? ReadObject(ZipArchiveEntry entry)
     {

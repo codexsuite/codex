@@ -11,14 +11,14 @@ using Npgsql;
 
 namespace Codex.Application.Features.Import;
 
-// Writes a Codex backup (CodexBackupParser) as a new book in one transaction through IProseStore, like ImportWriter:
-// every row gets a new id (BackupIds), the rows the prose points at are inserted before it is written, and each scene
-// gets one 'import' revision (history is not in a backup). Sources come back with their uses, sign-offs, permission
-// requests and quote flags, so clearance reads as it did. The book is titled as in the backup, with " (restored)"
+// Writes a Codex book export (SourceArchiveParser) as a new book in one transaction through IProseStore, like ImportWriter:
+// every row gets a new id (SourceArchiveIds), the rows the prose points at are inserted before it is written, and each scene
+// gets one 'import' revision (history is not in an export). Sources come back with their uses, sign-offs, permission
+// requests and quote flags, so clearance reads as it did. The book is titled as in the export, with " (restored)"
 // added when the author already has a book of that name. The JSON files are table-shaped, so each table is one
 // jsonb_populate_recordset insert.
 [RegisterSingleton]
-public sealed class BackupWriter(IProseStore proseStore, ICurrentUser currentUser)
+public sealed class SourceArchiveImporter(IProseStore proseStore, ICurrentUser currentUser)
 {
     public const string Suffix = " (restored)";
 
@@ -26,8 +26,8 @@ public sealed class BackupWriter(IProseStore proseStore, ICurrentUser currentUse
 
     public async Task<ImportSummaryDto> WriteAsync(string source, ImportPlan plan, ImportPreviewDto mapping, CancellationToken cancellationToken)
     {
-        var data = plan.Backup!;
-        var ids = BackupIds.From(data);
+        var data = plan.SourceArchive!;
+        var ids = SourceArchiveIds.From(data);
         var importId = Guid.CreateVersion7();
         var bookId = Guid.CreateVersion7();
         var edits = new List<(Guid, int, Func<string, string>)>();
@@ -53,17 +53,17 @@ public sealed class BackupWriter(IProseStore proseStore, ICurrentUser currentUse
         }
         catch (PostgresException e)
         {
-            throw ApiException.Validation($"The backup could not be restored: {e.MessageText}");
+            throw ApiException.Validation($"The book export could not be imported: {e.MessageText}");
         }
 
         return summary!;
     }
 
     private async Task InsertRowsAsync(
-        DbConnection connection, DbTransaction transaction, Guid importId, Guid bookId, string source, ImportPlan plan, BackupIds ids,
+        DbConnection connection, DbTransaction transaction, Guid importId, Guid bookId, string source, ImportPlan plan, SourceArchiveIds ids,
         ImportPreviewDto mapping, CancellationToken ct)
     {
-        var data = plan.Backup!;
+        var data = plan.SourceArchive!;
         var owner = currentUser.Id;
         var title = plan.Book.Title;
         if (await connection.ExecuteScalarAsync<bool>(new CommandDefinition(
@@ -72,7 +72,7 @@ public sealed class BackupWriter(IProseStore proseStore, ICurrentUser currentUse
             title += Suffix;
         }
 
-        // The backup brings its own acts, so the book trigger must not add the untitled one (a book keeps one act at
+        // The export brings its own acts, so the book trigger must not add the untitled one (a book keeps one act at
         // commit, not before).
         await connection.ExecuteAsync(new CommandDefinition("SELECT set_config('codex.skip_default_act', 'on', true)", transaction: transaction, cancellationToken: ct));
         await connection.ExecuteAsync(new CommandDefinition(

@@ -49,7 +49,7 @@ Version 1 is built and in use.
 |---|---|
 | Library, Plan, Write, Knowledge base, References, Settings | Built. Each has API, component and acceptance tests. |
 | Layout and print pipeline | Built. Quick preview runs in the web image. Proofs and Export for printer run in the worker image. All of them use versioned LaTeX template packages (`docs/print.md`). These features need Landlock ABI 4, see Configuration. |
-| Manuscript import and export | Built. Import reads Markdown folders, Novelcrafter zips, `.docx`, pandoc folders and Codex backups (`docs/import.md`). Export covers the printer PDF, Word, EPUB, Markdown and a source archive. |
+| Manuscript import and export | Built. Import reads Markdown folders, Novelcrafter zips, `.docx`, pandoc folders and Codex book exports (`docs/import.md`). Export covers the printer PDF, Word, EPUB, Markdown and a source archive. |
 | AI drafts | Built. Each user connects their own provider in Settings, AI. There is no server-wide key (`docs/ai-integrations.md`). |
 | Real-time updates | Built. A SignalR hub and a Postgres bridge show edits made by agents and other processes (`docs/events.md`). |
 | Sharing | Built. An owner shares a book with another user, with a role (`docs/auth.md`). |
