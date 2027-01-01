@@ -54,7 +54,7 @@ Version 1 is built and in use.
 | Real-time updates | Built. A SignalR hub and a Postgres bridge show edits made by agents and other processes (`docs/events.md`). |
 | Sharing | Built. An owner shares a book with another user, with a role (`docs/auth.md`). |
 | MCP server | Built. `/mcp` over HTTP with personal access tokens, and a stdio server (`docs/mcp.md`). |
-| Journeys J1 to J28 | Built as end-to-end tests. Keyboard-only variants exist for J1, J9 and J10 only. |
+| Journeys J1 to J29 | Built as end-to-end tests. Keyboard-only variants exist for J1, J9 and J10 only. |
 | Mobile app | The app is in `src/Codex.Mobile`. It has Plan, Write, Knowledge, Settings and Library screens. |
 | Real-time co-editing, chat, review, plugins | Not built. A reference screen for collaboration is in `design/collab.html`. |
 

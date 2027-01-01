@@ -10,6 +10,10 @@ Write's Preview pane, Layout, Export for printer) plus `J12_GetReadyToPrint_Risk
 Layout and Export steps need pandoc, Tectonic and codex-sandbox, as CI installs them; they fail on hosts where the
 sandbox cannot start.
 
+J29 (Back up the server) is `J29_BackUpTheServer` (set up a folder destination and run the first backup) plus
+`J29_BackUpTheServer_Negative` (a refused save, a folder that isn't there, a user who isn't an admin). Its run needs
+`pg_dump` 18, or Docker for the wrapper `PgTools` falls back to.
+
 Journeys J15–J27 (wave 5) are written out in [docs/journeys-wave5.md](../../../docs/journeys-wave5.md).
 
 Rules that cut across journeys (what happens to links, markers and notes when their target is deleted, archived or
