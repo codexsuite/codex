@@ -774,3 +774,26 @@ test('Poll_WhenARunStoppedHalfWay_ShouldBringBackUpNowBack', async ({ mount, pag
   await page.clock.runFor(10_000);
   expect(stubs.reads).toBe(2);
 });
+
+test('SaveError_WhenNothingElseIsInTheRow_ShouldLineUpWithTheCards', async ({ mount, page }) => {
+  await open(
+    page,
+    (route) => mount(<AppRoutes />, { hooksConfig: { route } }),
+    () => notSetUp,
+  );
+  await page.route('**/api/admin/backups', (route) =>
+    route.request().method() === 'PUT'
+      ? refusal(400, 'The bucket could not be reached.')(route)
+      : route.fallback(),
+  );
+
+  await page.getByTestId(ids.bucket).fill('example-backups');
+  await page.getByTestId(ids.passphrase).fill('a long passphrase');
+  await page.getByTestId(ids.passphraseAgain).fill('a long passphrase');
+  await page.getByTestId(ids.save).click();
+  await expect(page.getByTestId(ids.saveError)).toBeVisible();
+
+  const left = async (id: string) => (await page.getByTestId(id).boundingBox())!.x;
+  expect(await left(ids.saveError)).toBe(await left(ids.form));
+  await expect(page.getByTestId(ids.saveDone)).toBeAttached();
+});

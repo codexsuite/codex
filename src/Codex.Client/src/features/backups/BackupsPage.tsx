@@ -115,13 +115,23 @@ function SettingsForm({ view }: { view: Backups }) {
         />
         <ScheduleFields draft={draft} saved={view.schedule} onChange={change} />
         <PassphraseFields draft={draft} settings={view.settings} onChange={change} />
-        <div ref={rowRef} className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-bg py-2">
+        <div
+          ref={rowRef}
+          className="sticky bottom-0 flex flex-wrap items-center gap-2 border-t border-border bg-bg py-2"
+        >
           {view.settings !== null && !done && (
             <span data-testid={ids.saved} className="text-muted">
               Saved {view.settings.savedLabel}
             </span>
           )}
-          <span ref={doneRef} role="status" tabIndex={-1} data-testid={ids.saveDone}>
+          {/* Always mounted, so screen readers hear it; out of the row's flow while empty, so it takes no gap. */}
+          <span
+            ref={doneRef}
+            role="status"
+            tabIndex={-1}
+            data-testid={ids.saveDone}
+            className="empty:sr-only"
+          >
             {done ? 'Settings saved.' : ''}
           </span>
           {error !== null && (
