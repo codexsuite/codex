@@ -1,3 +1,4 @@
+using System.Net;
 using Codex.Application.Features.Ai.Integrations;
 using Codex.Application.Features.Backups;
 using Codex.Application.Features.Print.Render;
@@ -160,6 +161,43 @@ public class BackupSettingsTests : ApiFixture
             text.ShouldNotContain(FirstPassphrase);
             text.ShouldNotContain(SecretKey);
             text.ShouldNotContain("made-up-url-secret");
+        }
+    }
+
+    // A folder below a file can't be created by anyone, root included.
+    [TestCase(CodexRole.Web), Order(9)]
+    [TestCase(CodexRole.All)]
+    public async Task Startup_WhenTheKeyFolderCannotBeCreated_ShouldStartAndLogTheSettingOnRead(string role)
+    {
+        var file = Path.Combine("/tmp", $"codex-not-a-folder-{Guid.NewGuid():N}");
+        await File.WriteAllTextAsync(file, string.Empty);
+        try
+        {
+            using var logs = new LevelledLogs();
+            await using var other = CodexHost.Start(
+                ConnectionString,
+                logs.InstallIn,
+                new CodexHostOptions { Role = role, KeyFolder = Path.Combine(file, "keys") });
+            using var client = other.CreateClient();
+            (await client.GetAsync("/health")).StatusCode.ShouldBe(HttpStatusCode.OK);
+            var reader = other.Services.GetRequiredService<IBackupConfigReader>();
+
+            var first = await Should.ThrowAsync<InvalidOperationException>(() => reader.ReadAsync(CancellationToken.None));
+            await Should.ThrowAsync<InvalidOperationException>(() => reader.ReadAsync(CancellationToken.None));
+
+            var ours = logs.Above(LogLevel.Warning)
+                .Where(l => l.StartsWith(typeof(BackupConfigReader).FullName!, StringComparison.Ordinal))
+                .ToList();
+            ours.ShouldHaveSingleItem().ShouldContain(AiSettings.DataProtectionDirKey);
+            foreach (var text in logs.Lines.Append(first.Message))
+            {
+                text.ShouldNotContain(FirstPassphrase);
+                text.ShouldNotContain(SecretKey);
+            }
+        }
+        finally
+        {
+            File.Delete(file);
         }
     }
 

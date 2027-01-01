@@ -1,8 +1,8 @@
 {
-  "state": "ok",
-  "detail": "Last backup 7h ago. Next one 2027-01-02 02:00 UTC.",
+  "state": "queued",
+  "detail": "Asked for just now by Ana Kowalczyk. The worker starts it within a few seconds.",
   "canSave": true,
-  "canRun": true,
+  "canRun": false,
   "settings": {
     "enabled": true,
     "destination": {

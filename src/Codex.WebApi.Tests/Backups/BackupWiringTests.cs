@@ -113,6 +113,24 @@ public class BackupWiringTests : ApiFixture
         (await client.GetAsync("/health")).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
+    [Test, Order(5)]
+    public async Task RunAsync_WhenCalledTwice_ShouldKeepOnePassphraseGeneration()
+    {
+        var destination = BackupTestRuns.NewFolder();
+        try
+        {
+            var first = await BackupTestRuns.RunAsync(Host, destination);
+            var second = await BackupTestRuns.RunAsync(Host, destination);
+
+            second.State.ShouldBe(BackupRunState.Succeeded);
+            second.PassphraseGeneration.ShouldBe(first.PassphraseGeneration);
+        }
+        finally
+        {
+            Directory.Delete(destination, recursive: true);
+        }
+    }
+
     private static async Task<string> PgRestoreListAsync(string dump)
     {
         using var process = Process.Start(new ProcessStartInfo(PgTools.PgRestore, ["--list", dump])
