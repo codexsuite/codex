@@ -8,6 +8,7 @@ using Dapper;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ShipLean.Backups;
 
@@ -135,7 +136,7 @@ public class BackupSettingsTests : ApiFixture
         var first = await Should.ThrowAsync<InvalidOperationException>(() => reader.ReadAsync(CancellationToken.None));
         await Should.ThrowAsync<InvalidOperationException>(() => reader.ReadAsync(CancellationToken.None));
 
-        var ours = logs.Lines.Where(l => l.StartsWith(typeof(BackupConfigReader).FullName!, StringComparison.Ordinal)).ToList();
+        var ours = logs.Above(LogLevel.Warning).Where(l => l.StartsWith(typeof(BackupConfigReader).FullName!, StringComparison.Ordinal)).ToList();
         ours.Count.ShouldBe(1);
         ours[0].ShouldContain(AiSettings.DataProtectionDirKey);
         foreach (var text in logs.Lines.Append(first.Message))
