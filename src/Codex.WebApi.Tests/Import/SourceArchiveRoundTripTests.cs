@@ -261,9 +261,11 @@ public class SourceArchiveRoundTripTests : ExportApiFixture
     {
         var zip = TestZip.Of(
             ("book.json", """
-                {"formatVersion":1,"title":"Field Notes","subtitle":null,"author":"JD","description":null,"status":"draft",
-                 "targetWordCount":1000,"styleGuide":null,"seriesName":null,"seriesNumber":null,"coverPalette":null,
-                 "citationStyle":null,"publication":null}
+                {"formatVersion":1,"title":"Field Notes","subtitle":"A working diary","author":"JD","description":"Notes from the road.",
+                 "status":"revising","targetWordCount":1000,"styleGuide":"Short sentences.","seriesName":null,"seriesNumber":null,
+                 "coverPalette":"slate","citationStyle":"apa",
+                 "publication":{"citation_style":"apa","rules_name":"House rules","quote_word_limit":250,"publisher_name":"Example Press",
+                                "planned_year":2027,"print_run":1500,"formats":["print","ebook"],"territory":"World English"}}
                 """),
             ("structure.json", """
                 {"acts":[{"id":"0197c000-0000-7000-8000-000000000001","position":"a0","title":"One","summary":null}],
@@ -273,11 +275,29 @@ public class SourceArchiveRoundTripTests : ExportApiFixture
                 """),
             ("manuscript/scene-01.md", "Three plain words."));
 
-        var response = await Client.PostAsync("/api/imports", ImportForms.Form([("field-notes.zip", zip)], source: "codex_zip"));
+        // Imported twice: the second copy meets a book of that title, so it gets the suffix.
+        using var first = await Client.PostAsync("/api/imports", ImportForms.Form([("field-notes.zip", zip)], source: "codex_zip"));
+        using var response = await Client.PostAsync("/api/imports", ImportForms.Form([("field-notes.zip", zip)], source: "codex_zip"));
 
+        first.StatusCode.ShouldBe(HttpStatusCode.Created, await first.Content.ReadAsStringAsync());
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         var summary = (await response.Content.ReadFromJsonAsync<ImportSummaryDto>())!;
         (summary.Acts, summary.Chapters, summary.Scenes, summary.Words).ShouldBe((1, 1, 1, 3));
+        await using var db = await OpenDatabaseAsync();
+        var book = await db.QuerySingleAsync<(string Title, string Subtitle, string Author, string Description, string Status, int Target, string Guide, string Palette)>(
+            """
+            SELECT title, subtitle, author_name, description, status, target_word_count, style_guide, cover_palette::text
+            FROM book WHERE id = @BookId
+            """,
+            new { summary.BookId });
+        book.ShouldBe(("Field Notes (restored)", "A working diary", "JD", "Notes from the road.", "revising", 1000, "Short sentences.", "slate"));
+        var publication = await db.QuerySingleAsync<(string Style, string Rules, int Limit, string Publisher, int Year, int Run, string Formats, string Territory)>(
+            """
+            SELECT citation_style, rules_name, quote_word_limit, publisher_name, planned_year, print_run, array_to_string(formats, ','), territory
+            FROM publication_settings WHERE book_id = @BookId
+            """,
+            new { summary.BookId });
+        publication.ShouldBe(("apa", "House rules", 250, "Example Press", 2027, 1500, "print,ebook", "World English"));
     }
 
     private static Dictionary<string, int> Counts(ImportPreviewDto preview) =>

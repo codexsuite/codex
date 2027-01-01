@@ -108,7 +108,7 @@ export function ArchiveSection({ settings }: { settings: BookSettings }) {
       const job = await settingsApi.exportSource(settings.id);
       setExportState(job.state);
       void queryClient.invalidateQueries({ queryKey: exportsKey(settings.id) });
-      showToast({ message: 'Source export queued.' });
+      showToast({ message: 'Book export queued.' });
     }, 'The export could not be queued.');
 
   return (
