@@ -172,7 +172,7 @@ describe('describeImport', () => {
     );
   });
 
-  it('DescribeImport_WhenABackup_ShouldAddSourcesAndLabels', () => {
+  it('DescribeImport_WhenABookExport_ShouldAddSourcesAndLabels', () => {
     expect(describeImport({ ...base, sources: 12, citedSources: 10, labels: 4 })).toBe(
       '2 acts, 3 chapters, 4 scenes and 1,200 words, plus 3 Knowledge base entries, 12 sources (10 cited) and 4 labels.',
     );

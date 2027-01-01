@@ -2,10 +2,10 @@ using System.Text.Json.Nodes;
 
 namespace Codex.Application.Features.Import;
 
-// What a Codex backup holds, read from the zip (CodexBackupParser) for BackupWriter. Book, Structure, KnowledgeBase,
+// What a Codex book export holds, read from the zip (SourceArchiveParser) for SourceArchiveImporter. Book, Structure, KnowledgeBase,
 // References and Labels are the JSON files; Bodies maps a scene's `file` to its prose as stored. Words, Sources,
 // CitedSources and LabelCount are for the preview and the banner.
-public sealed record BackupData(
+public sealed record SourceArchiveData(
     JsonObject Book,
     JsonObject Structure,
     JsonObject KnowledgeBase,

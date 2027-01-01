@@ -10,7 +10,7 @@ using Dapper;
 
 namespace Codex.WebApi.Tests.Settings;
 
-// One scenario on the seeded Product Engineering book: duplicate, export source, archive and restore.
+// One scenario on the seeded Product Engineering book: duplicate, export book, archive and restore.
 [TestFixture]
 public class SeedBookLifecycleTests : ApiFixture
 {

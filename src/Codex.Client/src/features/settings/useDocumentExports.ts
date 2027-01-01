@@ -15,7 +15,7 @@ const live = (jobs: ExportJob[] | undefined) =>
 export interface DocumentExports {
   /** Word, Markdown and EPUB copies, newest first. */
   manuscripts: ExportJob[];
-  /** The newest source (backup) export. */
+  /** The newest source (book) export. */
   source: ExportJob | undefined;
 }
 

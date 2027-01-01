@@ -33,9 +33,9 @@ export const importSources = [
   },
   {
     id: 'codex_zip',
-    name: 'Codex backup (.zip)',
-    sub: 'A backup made by Export source in Book settings: the whole book, with its Knowledge base, References and labels.',
-    drop: 'Drop a Codex backup .zip',
+    name: 'Codex book (.zip)',
+    sub: 'An export made by Export book in Book settings: the whole book, with its Knowledge base, References and labels.',
+    drop: 'Drop a Codex book .zip',
     folder: false,
     accept: '.zip',
   },

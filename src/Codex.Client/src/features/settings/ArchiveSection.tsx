@@ -42,7 +42,7 @@ function ActionRow({
   );
 }
 
-// Duplicate (References excluded), Export source (queues a job), and Archive / Restore.
+// Duplicate (References excluded), Export book (queues a job), and Archive / Restore.
 export function ArchiveSection({ settings }: { settings: BookSettings }) {
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<'duplicate' | 'edition' | 'archive' | 'manuscript' | null>(
@@ -115,7 +115,7 @@ export function ArchiveSection({ settings }: { settings: BookSettings }) {
     <SettingsCard
       section="archive"
       title="Archive & export"
-      blurb={`Copies and backups of the whole book, and taking it off the shelf.${
+      blurb={`Copies of the whole book, and taking it off the shelf.${
         isOwner
           ? ''
           : ` Only ${ownerName}, the owner, can duplicate or archive it${canEdit ? '' : ', and exporting needs edit access'}.`
@@ -203,7 +203,7 @@ export function ArchiveSection({ settings }: { settings: BookSettings }) {
       </ActionRow>
       {snapshots.length > 0 && <SnapshotList snapshots={snapshots} />}
       <ActionRow
-        title="Export source"
+        title="Export book"
         action={
           <button
             type="button"

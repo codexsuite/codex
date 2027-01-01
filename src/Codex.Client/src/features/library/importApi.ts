@@ -34,7 +34,7 @@ export interface ImportSummary {
   scenes: number;
   words: number;
   entries: number;
-  /** Only a Codex backup has sources and labels. */
+  /** Only a Codex book export has sources and labels. */
   sources?: number;
   citedSources?: number;
   labels?: number;
@@ -175,7 +175,7 @@ export function clearBookImport(queryClient: QueryClient, bookId: string) {
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-/** "2 acts, 3 chapters, 4 scenes and 1,200 words, plus 3 Knowledge base entries." (a backup adds ", 12 sources (11 cited) and 4 labels") */
+/** "2 acts, 3 chapters, 4 scenes and 1,200 words, plus 3 Knowledge base entries." (a book export adds ", 12 sources (11 cited) and 4 labels") */
 export function describeImport(s: ImportSummary): string {
   const entries =
     s.entries > 0
@@ -193,5 +193,5 @@ export const sourceNames: Record<string, string> = {
   novelcrafter: 'a Novelcrafter export',
   docx: 'a Word document',
   pandoc: 'a pandoc book folder',
-  codex_zip: 'a Codex backup',
+  codex_zip: 'a Codex book export',
 };
