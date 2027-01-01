@@ -34,7 +34,8 @@ public sealed class BackupsQuery(
         var now = clock.GetUtcNow();
         var schedule = BackupScheduleViews.From(saved?.Cron ?? DefaultCron, cron, now);
         var (state, detail) = Status(saved, log, lastSuccess, schedule.Next.Count > 0 ? schedule.Next[0] : null, names, now);
-        var canRun = log.Stopped is null
+        // A request can still wait behind a scheduled run that started after it.
+        var canRun = log.Stopped is null && !log.HasQueued
             && state is BackupStates.Failing or BackupStates.Overdue or BackupStates.NeverRun or BackupStates.Ok;
 
         return new BackupsDto(

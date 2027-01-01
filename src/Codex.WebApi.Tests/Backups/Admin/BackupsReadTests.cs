@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using Codex.Application.Features.Print.Render;
 using Codex.Contracts;
 using Codex.Contracts.Backups;
 using Codex.Core;
@@ -18,6 +19,9 @@ public class BackupsReadTests : ApiFixture
 {
     private static readonly TimeSpan SevenHours = TimeSpan.FromHours(7);
     private static readonly string Jd = SeedIds.Users.Jd.ToString();
+
+    // Nothing runs beside the test: its queued runs stay queued.
+    protected override CodexHostOptions HostOptions => new() { Role = CodexRole.Web };
 
     private BackupAdminHost _backups = null!;
     private string _name = null!;
@@ -112,6 +116,20 @@ public class BackupsReadTests : ApiFixture
 
         page.State.ShouldBe("waiting");
         page.Detail.ShouldBe("Nothing has picked up the backup asked for 6m ago. Check that the Codex worker is running.");
+        page.CanRun.ShouldBeFalse();
+    }
+
+    // The request waited while a scheduled run, which started later, finished.
+    [Test]
+    public async Task Read_WhenAnOlderRequestIsStillQueued_ShouldNotOfferAnother()
+    {
+        await _backups.SaveAsync();
+        await _backups.QueuedAsync(TimeSpan.FromMinutes(2), Jd);
+        await _backups.SucceededAsync(TimeSpan.FromMinutes(1));
+
+        var page = await _backups.ReadAsync();
+
+        page.State.ShouldBe("ok");
         page.CanRun.ShouldBeFalse();
     }
 

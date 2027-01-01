@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using Codex.Application.Features.Print.Render;
 using Codex.Contracts.Backups;
 using Codex.Contracts.Errors;
 using Codex.TestSupport.Fixtures;
@@ -20,6 +21,9 @@ public class BackupsSaveTests : ApiFixture
 
     private static readonly BackupDestinationRequest Folder =
         new("folder", null, new BackupFolderRequest("/mnt/made-up-share/"));
+
+    // Nothing runs beside the test: its queued runs stay queued.
+    protected override CodexHostOptions HostOptions => new() { Role = CodexRole.Web };
 
     private BackupAdminHost _backups = null!;
 

@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using Codex.Contracts;
+using Codex.Application.Features.Print.Render;
 using Codex.Application.Identity;
+using Codex.Contracts;
 using Codex.Contracts.Errors;
 using Codex.TestSupport.Fixtures;
 using Codex.TestSupport.Hosting;
@@ -22,6 +23,9 @@ public class BackupsAccessTests : ApiFixture
         "POST /api/admin/backups/schedule",
         "POST /api/admin/backups/run",
     ];
+
+    // Web, so the admin's own "run" starts nothing.
+    protected override CodexHostOptions HostOptions => new() { Role = CodexRole.Web };
 
     [TestCaseSource(nameof(Routes))]
     public async Task Routes_WhenNotAnAdmin_ShouldBeRefused(string route)

@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using Codex.Application.Features.Print.Render;
 using Codex.Contracts.Backups;
 using Codex.Contracts.Errors;
 using Codex.TestSupport.Fixtures;
+using Codex.TestSupport.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using ShipLean.Backups;
 
@@ -12,6 +14,9 @@ namespace Codex.WebApi.Tests.Backups.Admin;
 [TestFixture]
 public class BackupsTestConnectionTests : ApiFixture
 {
+    // Nothing runs beside the test: its queued runs stay queued.
+    protected override CodexHostOptions HostOptions => new() { Role = CodexRole.Web };
+
     [Test]
     public async Task Test_WhenTheFolderIsThere_ShouldBeOk()
     {
