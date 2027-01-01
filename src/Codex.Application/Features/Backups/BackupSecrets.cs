@@ -16,49 +16,54 @@ public sealed class BackupSecrets
     private const string ApplicationName = "codex-backups";
     private const string Purpose = "Codex.Backups.Secret.v1";
 
-    private readonly IDataProtector? _protector;
+    // Only the path until a secret is protected or read: the host builds this as it starts, in every role, and a folder
+    // that can't be used must not stop it.
+    private readonly string? _keyFolder;
+    private IDataProtector? _protector;
 
     public BackupSecrets(IConfiguration configuration, IHostEnvironment environment)
-    {
-        if (KeyFolderPath(configuration, environment) is { } path)
-        {
-            _protector = DataProtectionProvider
-                .Create(new DirectoryInfo(path), builder => builder.SetApplicationName(ApplicationName))
-                .CreateProtector(Purpose);
-        }
-    }
+        => _keyFolder = KeyFolderPath(configuration, environment);
 
-    public bool HasKeyFolder => _protector is not null;
+    // The setting is set; whether the folder can be used shows on the first Protect or Unprotect.
+    public bool HasKeyFolder => _keyFolder is not null;
 
-    // The key folder's full path, created if it isn't there; null when the setting is unset. Resolved as
+    // The key folder's full path, which may not exist yet; null when the setting is unset. Resolved as
     // AiIntegrationServices resolves it, so both use one ring.
     public static string? KeyFolderPath(IConfiguration configuration, IHostEnvironment environment)
     {
         var folder = configuration[AiSettings.DataProtectionDirKey];
-        if (string.IsNullOrWhiteSpace(folder))
-        {
-            return null;
-        }
-
-        var path = Path.GetFullPath(folder, environment.ContentRootPath);
-        Directory.CreateDirectory(path);
-        return path;
+        return string.IsNullOrWhiteSpace(folder) ? null : Path.GetFullPath(folder, environment.ContentRootPath);
     }
 
+    // Throws when there is no key folder, and IOException, UnauthorizedAccessException or CryptographicException when it
+    // can't be created or written.
     public string Protect(string secret) =>
-        _protector?.Protect(secret)
+        Protector()?.Protect(secret)
         ?? throw new InvalidOperationException($"{AiSettings.DataProtectionDirKey} is not set.");
 
-    // Null when there is no key folder, or when its ring isn't the one that protected the value.
+    // Null when there is no key folder, when it can't be created or opened, or when its ring isn't the one that protected
+    // the value.
     public string? Unprotect(string protectedSecret)
     {
         try
         {
-            return _protector?.Unprotect(protectedSecret);
+            return Protector()?.Unprotect(protectedSecret);
         }
-        catch (CryptographicException)
+        catch (Exception unusable) when (unusable is CryptographicException or IOException or UnauthorizedAccessException)
         {
             return null;
         }
+    }
+
+    private IDataProtector? Protector()
+    {
+        if (_protector is null && _keyFolder is not null)
+        {
+            _protector = DataProtectionProvider
+                .Create(Directory.CreateDirectory(_keyFolder), builder => builder.SetApplicationName(ApplicationName))
+                .CreateProtector(Purpose);
+        }
+
+        return _protector;
     }
 }

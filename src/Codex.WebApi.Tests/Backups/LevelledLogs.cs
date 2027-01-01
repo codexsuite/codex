@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Codex.WebApi.Tests.Backups;
 
-// Keeps each line a host logs, with its level. InstallIn replaces the logger factory: the app's is Serilog's, which passes
+// Keeps each line a host logs, with its level and its exception's text. InstallIn replaces the logger factory: the app's is Serilog's, which passes
 // nothing on to an ILoggerProvider that is only registered.
 public sealed class LevelledLogs : ILoggerProvider
 {
@@ -32,7 +32,10 @@ public sealed class LevelledLogs : ILoggerProvider
 
         public bool IsEnabled(LogLevel logLevel) => true;
 
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            lines.Enqueue((logLevel, $"{category}: {formatter(state, exception)}"));
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var line = $"{category}: {formatter(state, exception)}";
+            lines.Enqueue((logLevel, exception is null ? line : $"{line} {exception}"));
+        }
     }
 }

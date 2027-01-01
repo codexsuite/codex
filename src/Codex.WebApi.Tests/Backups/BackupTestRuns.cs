@@ -14,11 +14,14 @@ public static class BackupTestRuns
     private static readonly TimeSpan Between = TimeSpan.FromMilliseconds(100);
 
     // A new empty folder under /tmp, for the test to delete.
-    public static string NewFolder() => Directory.CreateTempSubdirectory("codex-backup-dest-").FullName;
+    // Not under TMPDIR: PgTools' wrapper sees only /tmp.
+    public static string NewFolder() =>
+        Directory.CreateDirectory(Path.Combine("/tmp", $"codex-backup-dest-{Guid.NewGuid():N}")).FullName;
 
-    // The schedule is off unless asked for, so nothing runs that the test didn't ask for.
+    // The schedule is off unless asked for, so nothing runs that the test didn't ask for. A null passphrase keeps the
+    // saved one; any other starts a new generation.
     public static Task SaveFolderSettingsAsync(
-        CodexHost host, string folder, string passphrase = Passphrase, bool enabled = false, int keep = 14) =>
+        CodexHost host, string folder, string? passphrase = Passphrase, bool enabled = false, int keep = 14) =>
         host.Services.GetRequiredService<IBackupSettings>().SaveAsync(
             enabled, Folder(folder), "0 2 * * *", keep, passphrase, CancellationToken.None);
 
@@ -67,10 +70,12 @@ public static class BackupTestRuns
         }
     }
 
-    // Saves the folder settings, asks for a run and waits for it.
+    // Saves the folder settings, asks for a run and waits for it. The passphrase is set only when nothing is saved yet, so
+    // runs one after another share a generation.
     public static async Task<BackupRun> RunAsync(CodexHost host, string folder)
     {
-        await SaveFolderSettingsAsync(host, folder);
+        var saved = await host.Services.GetRequiredService<IBackupSettings>().ReadAsync(CancellationToken.None);
+        await SaveFolderSettingsAsync(host, folder, saved is null ? Passphrase : null);
         var queued = await RequestAsync(host);
         return await WaitForAsync(host, queued.Id);
     }
