@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# pg_dump from the postgres:18 image, for a machine that has none. Needs only PATH. The PG* variables are passed on,
+# the host's network is used, and /tmp is shared so that a file path under it works.
+set -euo pipefail
+
+vars=()
+for name in $(compgen -e); do
+    [[ $name == PG* ]] && vars+=(-e "$name")
+done
+
+exec docker run --rm -i --init --network host --user "$(id -u):$(id -g)" -v /tmp:/tmp "${vars[@]}" postgres:18 pg_dump "$@"

@@ -28,6 +28,9 @@ public abstract class ApiFixture
     // Who requests without a sign-in cookie act as (TestAuthentication); override for user B or Anonymous.
     protected virtual TestUser SignedInAs => TestUser.Jd;
 
+    // The host's role, folders and clock.
+    protected virtual CodexHostOptions HostOptions => new();
+
     // Override to start from the bare schema (no seed rows).
     protected virtual Task<ClonedDatabase> CloneDatabaseAsync() => CodexDatabase.CloneSeedAsync();
 
@@ -37,7 +40,7 @@ public abstract class ApiFixture
     public async Task StartScenarioAsync()
     {
         _database = await CloneDatabaseAsync();
-        _host = CodexHost.Start(_database.ConnectionString, SignedInAs, ConfigureTestServices);
+        _host = CodexHost.Start(_database.ConnectionString, SignedInAs, ConfigureTestServices, HostOptions);
         Client = _host.CreateClient();
     }
 
