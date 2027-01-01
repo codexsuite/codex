@@ -31,7 +31,7 @@ export function S3Fields({
         hint={
           other
             ? undefined
-            : 'Or Another S3 service, which asks for its address and signing region.'
+            : 'For a service other than Amazon, choose Another S3 service and enter its address.'
         }
       >
         <select
