@@ -338,6 +338,8 @@ jobs:
           context: .
           file: src/Dockerfile
           push: false
+          load: true
+          tags: codex-web:ci
           provenance: false
           sbom: false
           cache-from: type=gha,scope=app
@@ -347,7 +349,20 @@ jobs:
           context: .
           file: src/Dockerfile.worker
           push: false
+          load: true
+          tags: codex-worker:ci
           provenance: false
           sbom: false
           cache-from: type=gha,scope=worker
           cache-to: type=gha,scope=worker,mode=max
+      - name: restore commands and pg_dump
+        run: |
+          # With no arguments a restore command answers its usage and exit code 2, without starting the app.
+          for image in codex-web:ci codex-worker:ci; do
+            status=0
+            answer=$(docker run --rm "$image" decrypt-backup 2>&1) || status=$?
+            echo "$answer"
+            test "$status" = 2
+            grep -q 'decrypt-backup --in' <<< "$answer"
+          done
+          docker run --rm --entrypoint pg_dump codex-worker:ci --version | grep -F 'pg_dump (PostgreSQL) 18.'

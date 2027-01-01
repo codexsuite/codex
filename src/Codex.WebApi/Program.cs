@@ -2,12 +2,19 @@ using System.Reflection;
 using System.Text.Json.Serialization;
 using Agoda.IoC.NetCore;
 using Codex.Application;
+using Codex.Application.Features.Backups.Restore;
 using Codex.Contracts;
 using Codex.WebApi;
 using Codex.WebApi.Features.Auth;
 using Codex.WebApi.Infrastructure;
 using Codex.WebApi.Infrastructure.Telemetry;
 using Serilog;
+
+// The restore commands run before anything is built, so they never start the app or print its start-up lines.
+if (args.Length > 0 && RestoreCommands.Handles(args[0]))
+{
+    return await RestoreCommands.RunAsync(args);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -75,3 +82,4 @@ app.MapFallback("/api/{**path}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 await app.RunAsync();
+return 0;

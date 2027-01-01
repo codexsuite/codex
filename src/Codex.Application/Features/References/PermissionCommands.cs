@@ -402,7 +402,9 @@ public sealed class PermissionCommands(
             return "letter";
         }
 
-        return name.Length > 100 ? name[^100..] : name;
+        name = name.Length > 100 ? name[^100..] : name;
+        // The blob store keeps ".tmp" for a write that isn't finished.
+        return name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase) ? $"{name[..^4]}_tmp" : name;
     }
 
     private async Task Record(NpgsqlConnection connection, NpgsqlTransaction transaction, Guid sourceId, string action, CancellationToken ct, EventProvenance? provenance = null, object? detail = null) =>
