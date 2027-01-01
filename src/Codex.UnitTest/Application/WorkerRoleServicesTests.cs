@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Codex.Application;
 using Codex.Application.Features.Print.Render;
 using Codex.Contracts;
@@ -38,6 +39,25 @@ public class WorkerRoleServicesTests
 
         relay.Runs.ShouldBe(webOnlyRuns);
         other.Runs.ShouldBeTrue();
+    }
+
+    [TestCase(null, false)]
+    [TestCase("web", false)]
+    [TestCase("all", true)]
+    [TestCase("worker", true)]
+    public void RoleGate_WhenTheProcessHasARole_ShouldStartTheBackupServicesOnlyWhereJobsRun(string? role, bool jobsRun)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { [CodexRole.Key] = role })
+            .Build();
+
+        // The gate only looks at a service's type, so these are never constructed.
+        var gates = WorkerRoleServices.JobsOnly
+            .Select(type => new RoleGatedHostedService((IHostedService)RuntimeHelpers.GetUninitializedObject(type), configuration))
+            .ToList();
+
+        gates.Count.ShouldBe(3);
+        gates.ShouldAllBe(gate => gate.Runs == jobsRun);
     }
 
     [Test]
