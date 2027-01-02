@@ -1,4 +1,5 @@
 # From the repository root: docker compose -f src/docker-compose.yml up --build
+# Backups are set up on the app's Backups page; restoring one uses these services (docs/backups.md).
 services:
   codex:
     build:
@@ -16,7 +17,7 @@ services:
       - CODEX_SEQ_URL=${CODEX_SEQ_URL:-}
       - CODEX_SEQ_API_KEY=${CODEX_SEQ_API_KEY:-}
       # Where users' AI keys are encrypted (docs/ai-integrations.md). Keep this volume: without the key ring the saved
-      # keys cannot be decrypted. Shared with the worker.
+      # keys cannot be decrypted. Shared with the worker. The backups' passphrase is encrypted with a key there too.
       - CODEX_DATA_PROTECTION_DIR=/data/keys
       # Local model endpoints (Ollama, LM Studio) are refused unless the server owner allows them:
       # - CODEX_AI_ALLOW_LOCAL_ENDPOINTS=true
@@ -42,7 +43,7 @@ services:
       - CODEX_DATA_PROTECTION_DIR=/data/keys
       # The web service applies migrations; this process only claims jobs.
       - CODEX_DB_MIGRATE=false
-      # Claims render and export jobs and skips the web-only hosted services (CodexRole, WorkerRoleServices).
+      # Claims render and export jobs, runs backups and skips the web-only hosted services (CodexRole, WorkerRoleServices).
       - CODEX_ROLE=worker
       # Publishes events to the web host over pg_notify but does not listen (Codex.Application/Events).
       - CODEX_EVENTS_LISTEN=false
