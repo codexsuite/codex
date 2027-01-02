@@ -40,7 +40,9 @@ connection; any model id may still be typed.
 - The key ring is a folder of key files named by **`CODEX_DATA_PROTECTION_DIR`** (relative paths resolve against the content root;
   dev: `artifacts/data-protection`). It is separate from the app's Postgres-backed cookie key ring, so a database dump alone cannot
   decrypt a key. The web app, the worker and the stdio MCP host must all point at the same folder, and the folder is backed up with the
-  database: lose it and every saved key must be entered again (a Test or draft then answers `not_configured`).
+  database: lose it and every saved key must be entered again (a Test or draft then answers `not_configured`). Built-in
+  backups (`backups.md`) copy it with the database, so whoever can open a backup can read every saved key.
+- The same folder holds the key that encrypts the backups' passphrase and S3 secret key, under a purpose of their own.
 - Without the setting the server still starts; saving or using a key answers `not_configured` naming it.
 - A rotated ring still decrypts older credentials; keys are never revoked by the app.
 - The key is never returned, logged, put in an error message, an `ai_generation` row or an MCP result.
