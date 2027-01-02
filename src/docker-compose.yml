@@ -12,8 +12,7 @@ services:
         condition: service_healthy
     environment:
       - CODEX_DB_CONNECTION=Host=postgres;Port=5432;Database=codex;Username=postgres;Password=${POSTGRES_PASSWORD:-postgres}
-      # Console only until these are set; on the home stack Seq is
-      # http://seq:5341 on arrnet.
+      # Console only until these are set; point CODEX_SEQ_URL at your Seq server.
       - CODEX_SEQ_URL=${CODEX_SEQ_URL:-}
       - CODEX_SEQ_API_KEY=${CODEX_SEQ_API_KEY:-}
       # Where users' AI keys are encrypted (docs/ai-integrations.md). Keep this volume: without the key ring the saved

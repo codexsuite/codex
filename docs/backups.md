@@ -127,8 +127,9 @@ These steps bring a backup back with the compose project in `src/docker-compose.
 
 ### What you need
 
-- The passphrase of the backup you restore, and every older passphrase that file copies were made with.
-- Read access to the bucket or folder.
+- The passphrase of the backup you restore.
+- Every passphrase that file copies in the destination were made with, including ones newer than that backup's. The folders `g1`, `g2` and so on under `attachments/` show which: `g2` is passphrase 2.
+- Read access to the bucket or folder. For an S3 destination, also the AWS CLI, set up with credentials and a region.
 - The Codex repository at the version that made the backup, or a newer one.
 - Your compose files and environment variables.
 - A new, empty place for later backups (step 9).
@@ -156,7 +157,7 @@ docker compose exec postgres createdb -U postgres codex
 
 Keep the folders as they are. They tell `restore-blobs` which copy of a file is which.
 
-From S3, with your bucket, your prefix and, for an S3-compatible server, its address:
+From S3, with your bucket and prefix. `--endpoint-url` is the address of an S3-compatible server; for Amazon S3, leave it out.
 
 ```sh
 aws s3 sync s3://example-backups/codex/ backup/ --endpoint-url https://s3.example.com
@@ -191,7 +192,7 @@ A name looks like `codex-20270105T020000Z-1a2b3c4d-g1.tar.slbk`. The time is UTC
 The commands read the passphrase from the environment variable `CODEX_BACKUP_PASSPHRASE`, or from one line of standard input. Like all restore settings, it is an environment variable only; `appsettings.json` is not read. Set it without typing it into your shell history:
 
 ```sh
-read -rs CODEX_BACKUP_PASSPHRASE && export CODEX_BACKUP_PASSPHRASE
+IFS= read -rs CODEX_BACKUP_PASSPHRASE && export CODEX_BACKUP_PASSPHRASE
 ```
 
 Decrypt and unpack, with your file name:
@@ -212,6 +213,8 @@ The compose file's `postgres:18` service has `pg_restore`.
 ```sh
 docker compose exec -T postgres pg_restore -U postgres --no-owner --no-privileges --exit-on-error -d codex < restore/database.dump
 ```
+
+If it stops half-way, it leaves some tables behind, and a second try collides with them. Empty the database with the `dropdb` and `createdb` commands of step 1, then run it again.
 
 ### 6. Switch the schedule off and drop waiting runs
 
@@ -235,7 +238,7 @@ docker compose run --rm --no-deps --user 0 --entrypoint sh -v "$PWD/restore:/res
 Then put the files back into the `codex-blobs` volume. Skip this if there is no `backup/attachments/` folder.
 
 ```sh
-docker compose run --rm --no-deps -v "$PWD:/work" -e CODEX_BACKUP_PASSPHRASE worker restore-blobs --in /work/backup
+docker compose run --rm --no-deps -v "$PWD/backup:/backup:ro" -e CODEX_BACKUP_PASSPHRASE worker restore-blobs --in /backup
 ```
 
 It ends with lines such as these:
@@ -245,7 +248,17 @@ Database backups left alone: 14. decrypt-backup gives a database back.
 Restored 120, skipped 0 (already in the store; not checked for being older), failed 0.
 ```
 
-If the passphrase changed at some point, the folder holds copies made with each one. Set `CODEX_BACKUP_PASSPHRASE` again and run the same command once for each passphrase, in any order. Each run counts the copies of the other passphrases as failed and exits with an error. You are done when every passphrase has had its run and the only failures left name copies of other passphrases (`g1`, `g2` and so on in the path).
+If the passphrase changed at some point, the folder holds copies made with each one. Set `CODEX_BACKUP_PASSPHRASE` again and run the same command once for each passphrase, in any order. Each run counts the copies of the other passphrases as failed and exits with an error.
+
+A run may also print lines like this one:
+
+```
+/backup/attachments/g1/<file>.slbk: not restored, because the newer copy attachments/g2/<file>.slbk failed.
+```
+
+That file is not back yet. The command won't put an older copy while it can't open a newer one. Run it with the newer passphrase, here passphrase 2. If that passphrase is lost, move `attachments/g2/` out of `backup/` and run again with the older one. You then get the older copies, and files that only `g2` holds stay missing.
+
+When every passphrase you have has had its run, run the command once more. Files that are back are skipped. You are done when this run prints no `not restored, because the newer copy` line, and the only failures in it name copies made with other passphrases (the `g` folder in the path).
 
 After any other failure, fix what is printed and run the same command again. `--overwrite` replaces files that are already in the volume, newer ones included. Without it, they are skipped.
 
@@ -258,7 +271,13 @@ docker compose up -d --wait codex
 docker compose up -d worker
 ```
 
-Sign in, open a book with a picture, and look at **Backups**: the schedule is off. If you use AI, press **Test** on a connection under Settings, AI. If the page says it can't read the saved passphrase, the key folder did not come back; type the passphrase and the secret key again and save.
+Sign in, open a book with a picture, and look at **Backups**: the schedule is off. If you use AI, press **Test** on a connection under Settings, AI. If the page says it can't read the saved passphrase, the key folder did not come back. Run the key folder command of step 7 again, then restart both services:
+
+```sh
+docker compose restart codex worker
+```
+
+Type the passphrase and the secret key again and save only if the key folder is really gone, that is, `restore/folders/codex-keys/` is not there and you can't get it from the backup. Users' AI keys are then lost too, and each user has to enter theirs again.
 
 The run that made your backup was still going when the database was copied, so **Recent backups** shows it as **Failed**.
 
@@ -268,7 +287,7 @@ Do this after every restore, also of the newest backup. The old place already ho
 
 **Back up now** stays off for a minute or two after the start, until the worker has marked the interrupted run as failed.
 
-1. On the Backups page, set a new, empty prefix, bucket or folder. It must not be inside the old one: deleting the old place would delete the new backups too. After `codex/`, use a prefix such as `second-codex/`, not `codex/new/`, and not `codex-2/` either, which a delete of `codex` without the slash also takes. If the old backups have no prefix, use another bucket. If the S3 key's policy is limited to a prefix, allow the new one first.
+1. On the Backups page, set a new, empty prefix, bucket or folder. It must not be inside the old one: deleting the old place would delete the new backups too. After `codex/`, use a prefix such as `second-codex/`, not `codex/new/`, and not `codex-2/` either, which a delete of `codex` without the slash also takes. If the old backups have no prefix, use another bucket. If the S3 key's policy is limited to a prefix, allow the new one first. A new folder must exist and belong to uid 1654 before you save it (see [Folder](#folder)).
 2. Switch **Back up on a schedule** on, press **Save**, then **Back up now**.
 3. Wait until that run says **Done**. Don't go by the status line at the top, which can be about a backup in the old place. Check the **Files** column for `missing`.
 4. Keep the old place until you are sure that you have every book and file back. Then delete it by hand: Codex no longer prunes it, and it still holds deleted files and the backup you restored from.
