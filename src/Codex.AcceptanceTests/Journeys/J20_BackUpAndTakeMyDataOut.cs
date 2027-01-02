@@ -10,9 +10,9 @@ using Codex.Contracts.References;
 
 namespace Codex.AcceptanceTests.Journeys;
 
-// J20 · Back up and take my data out (docs/journeys-wave5.md): Product Engineering → Book settings → Export source builds the
-// backup zip, Library → Import → Codex backup reads it, and the restored book is the original less the pending AI draft the
-// backup leaves out. The negative paths are J20_BackUpAndTakeMyDataOut_Negative.
+// J20 · Back up and take my data out (docs/journeys-wave5.md): Product Engineering → Book settings → Export book builds the
+// book zip, Library → Import → Codex book reads it, and the restored book is the original less the pending AI draft the
+// export leaves out. The negative paths are J20_BackUpAndTakeMyDataOut_Negative.
 [TestFixture, Category("J20")]
 public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
 {
@@ -33,7 +33,7 @@ public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
     }
 
     [Test, Order(1)]
-    public async Task Step1_WhenExportSourceClicked_ShouldBuildTheBackupAndSayWhatItLeftOut()
+    public async Task Step1_WhenExportBookClicked_ShouldBuildTheExportAndSayWhatItLeftOut()
     {
         await Page.GotoAsync(Links.Settings(ProductEngineering, Links.Hash(("archive", null))));
 
@@ -56,7 +56,7 @@ public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
     }
 
     [Test, Order(2)]
-    public async Task Step2_WhenTheBackupIsPickedInImport_ShouldCountWhatItHolds()
+    public async Task Step2_WhenTheExportIsPickedInImport_ShouldCountWhatItHolds()
     {
         await Page.GotoAsync(Links.Library());
 
@@ -75,7 +75,7 @@ public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
     }
 
     [Test, Order(3)]
-    public async Task Step3_WhenTheBackupIsRestored_ShouldOpenPlanOfARestoredBookWithTheBanner()
+    public async Task Step3_WhenTheExportIsRestored_ShouldOpenPlanOfARestoredBookWithTheBanner()
     {
         await Page.GotoAsync(Links.Library());
         await Page.RunAndWaitForApiAsync("/api/imports/preview", "POST",
@@ -102,7 +102,7 @@ public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
         (await ScalarSqlAsync<long>("SELECT count(*) FROM scene WHERE book_id = @id AND archived_at IS NULL", ("id", restored))).ShouldBe(15);
 
         var summary = await GetAsync<ClearanceSummaryDto>($"/api/books/{_restored}/references/summary");
-        // The original reads 4 cleared of 11 cited; the backup leaves out the pending draft, whose uses reopened Accelerate.
+        // The original reads 4 cleared of 11 cited; the export leaves out the pending draft, whose uses reopened Accelerate.
         (summary.Cleared, summary.Total, summary.NotCited, summary.Risks, summary.Badge).ShouldBe((5, 12, 2, 3, 3));
         (await ScalarSqlAsync<long>(
             """
@@ -122,7 +122,7 @@ public partial class J20_BackUpAndTakeMyDataOut : JourneyTest
     }
 
     [Test, Order(5)]
-    public async Task Step5_WhenTheBackupIsRestored_ShouldLeaveTheSourceBookUnchanged()
+    public async Task Step5_WhenTheExportIsRestored_ShouldLeaveTheSourceBookUnchanged()
     {
         (await ScalarSqlAsync<long>("SELECT count(*) FROM prose p JOIN scene s ON s.id = p.scene_id WHERE s.book_id = @id AND p.version > 1", ("id", SeedIds.Books.ProductEngineering))).ShouldBe(0);
         (await ScalarSqlAsync<long>("SELECT count(*) FROM reference WHERE book_id = @id", ("id", SeedIds.Books.ProductEngineering))).ShouldBe(12);

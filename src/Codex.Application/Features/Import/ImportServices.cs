@@ -13,6 +13,6 @@ public sealed class ImportServices : IServiceModule
         services.AddSingleton<IImportParser, NovelcrafterZipParser>();
         services.AddSingleton<IImportParser, DocxParser>();
         services.AddSingleton<IImportParser, PandocFolderParser>();
-        services.AddSingleton<IImportParser, CodexBackupParser>();
+        services.AddSingleton<IImportParser, SourceArchiveParser>();
     }
 }

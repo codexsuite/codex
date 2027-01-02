@@ -76,7 +76,7 @@ export function DeleteBookDialog({
             data-testid={libraryTestIds.deleteBookExport}
             className="text-accent"
           >
-            Export source first
+            Export book first
           </Link>{' '}
           if you want a copy.
         </p>

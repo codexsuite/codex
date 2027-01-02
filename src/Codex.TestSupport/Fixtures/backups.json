@@ -1,0 +1,112 @@
+{
+  "state": "queued",
+  "detail": "Asked for just now by Ana Kowalczyk. The worker starts it within a few seconds.",
+  "canSave": true,
+  "canRun": false,
+  "settings": {
+    "enabled": true,
+    "destination": {
+      "provider": "s3",
+      "s3": {
+        "region": "eu-west-1",
+        "endpointUrl": null,
+        "bucket": "example-backups",
+        "prefix": "codex/",
+        "forcePathStyle": false,
+        "accessKeyId": "AKIAEXAMPLE",
+        "hasSecretKey": true
+      },
+      "folder": null
+    },
+    "keep": 14,
+    "passphraseNumber": 1,
+    "passphraseSetLabel": "11 Dec",
+    "savedLabel": "11 Dec"
+  },
+  "schedule": {
+    "cron": "0 2 * * *",
+    "error": null,
+    "text": "At 02:00",
+    "next": [
+      "2027-01-02 02:00 UTC"
+    ]
+  },
+  "regions": [
+    {
+      "code": "eu-west-1",
+      "name": "Europe (Ireland)"
+    }
+  ],
+  "runs": [
+    {
+      "id": "0199c0de-0000-7000-8000-0000000000b5",
+      "startedAt": "2027-01-01T09:00:00+00:00",
+      "startedLabel": "just now",
+      "scheduled": false,
+      "by": "Ana Kowalczyk",
+      "result": "queued",
+      "took": null,
+      "size": null,
+      "files": null,
+      "passphraseNumber": 1,
+      "deleted": false,
+      "message": null
+    },
+    {
+      "id": "0199c0de-0000-7000-8000-0000000000b4",
+      "startedAt": "2027-01-01T08:00:00+00:00",
+      "startedLabel": "1h ago",
+      "scheduled": false,
+      "by": null,
+      "result": "failed",
+      "took": "3 min",
+      "size": null,
+      "files": null,
+      "passphraseNumber": 1,
+      "deleted": false,
+      "message": "The destination refused the upload."
+    },
+    {
+      "id": "0199c0de-0000-7000-8000-0000000000b1",
+      "startedAt": "2027-01-01T02:00:00+00:00",
+      "startedLabel": "7h ago",
+      "scheduled": true,
+      "by": null,
+      "result": "done",
+      "took": "12 s",
+      "size": "48 MB",
+      "files": "12 new",
+      "passphraseNumber": 1,
+      "deleted": false,
+      "message": null
+    },
+    {
+      "id": "0199c0de-0000-7000-8000-0000000000b2",
+      "startedAt": "2026-12-31T02:00:00+00:00",
+      "startedLabel": "Yesterday",
+      "scheduled": true,
+      "by": null,
+      "result": "done",
+      "took": "14 s",
+      "size": "47.5 MB",
+      "files": "0 new, 1 missing",
+      "passphraseNumber": 1,
+      "deleted": false,
+      "message": null
+    },
+    {
+      "id": "0199c0de-0000-7000-8000-0000000000b3",
+      "startedAt": "2026-12-17T02:00:00+00:00",
+      "startedLabel": "17 Dec",
+      "scheduled": true,
+      "by": null,
+      "result": "done",
+      "took": "1 h 5 min",
+      "size": "1.2 GB",
+      "files": "340 new",
+      "passphraseNumber": 1,
+      "deleted": true,
+      "message": null
+    }
+  ]
+}

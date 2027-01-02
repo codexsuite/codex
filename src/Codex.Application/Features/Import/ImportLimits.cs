@@ -26,7 +26,7 @@ public static class ImportLimits
 
     public const string NotMarkdown = "Not a Markdown file";
 
-    // The sources whose upload is one archive (a Novelcrafter .zip, a .docx, a Codex backup .zip): the file may be up to MaxTotalBytes, and the
+    // The sources whose upload is one archive (a Novelcrafter .zip, a .docx, a Codex book .zip): the file may be up to MaxTotalBytes, and the
     // per-file cap applies to what the parser reads out of it instead.
     private static readonly string[] ArchiveSources = ["novelcrafter", "docx", "codex_zip"];
 

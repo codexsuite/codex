@@ -12,11 +12,11 @@ using Dapper;
 
 namespace Codex.WebApi.Tests.Import;
 
-// J20: the seeded Product Engineering book is backed up (Export source), the zip is imported as a Codex backup, and the
+// J20: the seeded Product Engineering book is exported (Export book), the zip is imported as a Codex book, and the
 // restored book matches it: structure, words, Knowledge base, labels, and References with their sign-offs and permission
-// requests, so clearance reads the same. The source book is not touched. Files that are not a backup are refused.
+// requests, so clearance reads the same. The source book is not touched. Files that are not a book export are refused.
 [TestFixture]
-public class BackupRoundTripTests : ExportApiFixture
+public class SourceArchiveRoundTripTests : ExportApiFixture
 {
     private static readonly Guid Book = SeedIds.Books.ProductEngineering;
 
@@ -24,7 +24,7 @@ public class BackupRoundTripTests : ExportApiFixture
     private Guid _restored;
 
     [Test, Order(1)]
-    public async Task ExportSource_WhenQueued_ShouldWriteTheBackupFilesAndSayWhatItLeftOut()
+    public async Task ExportSource_WhenQueued_ShouldWriteTheExportFilesAndSayWhatItLeftOut()
     {
         using var queue = await Client.PostAsync($"/api/books/{Book}/export-source", null);
         var job = (await queue.Content.ReadFromJsonAsync<JobDto>())!;
@@ -47,7 +47,7 @@ public class BackupRoundTripTests : ExportApiFixture
     }
 
     [Test, Order(2)]
-    public async Task Preview_WhenTheBackupIsPicked_ShouldCountWhatTheBookHolds()
+    public async Task Preview_WhenTheExportIsPicked_ShouldCountWhatTheBookHolds()
     {
         using var form = ImportForms.Form([("product-engineering.zip", _zip)], source: "codex_zip");
         var response = await Client.PostAsync("/api/imports/preview", form);
@@ -63,7 +63,7 @@ public class BackupRoundTripTests : ExportApiFixture
     }
 
     [Test, Order(3)]
-    public async Task Import_WhenTheBackupIsRestored_ShouldCreateAnEqualBookTitledRestored()
+    public async Task Import_WhenTheExportIsRestored_ShouldCreateAnEqualBookTitledRestored()
     {
         await using var db = await OpenDatabaseAsync();
         var before = await Fingerprint(db, Book);
@@ -125,7 +125,7 @@ public class BackupRoundTripTests : ExportApiFixture
         var original = (await db.QueryAsync<(string Title, string Verdict)>(clearance, new { id = Book })).ToDictionary(r => r.Title, r => r.Verdict);
         var restored = (await db.QueryAsync<(string Title, string Verdict)>(clearance, new { id = _restored })).ToDictionary(r => r.Title, r => r.Verdict);
 
-        // The pending draft in Ch 5 · Sc 2 is not in a backup, and three sources were used by it: the DevOps report only
+        // The pending draft in Ch 5 · Sc 2 is not in an export, and three sources were used by it: the DevOps report only
         // there, and Accelerate and the Monetary Management paper once more than the manuscript does.
         var draft = new[] { "2024 State of DevOps Report", "Accelerate", "Problems of Monetary Management: The U.K. Experience" };
         foreach (var title in original.Keys.Except(draft))
@@ -182,18 +182,18 @@ public class BackupRoundTripTests : ExportApiFixture
     }
 
     [Test, Order(8)]
-    public async Task Import_WhenTheZipIsNotABackup_ShouldAnswer400AndWriteNothing()
+    public async Task Import_WhenTheZipIsNotABookExport_ShouldAnswer400AndWriteNothing()
     {
         await using var db = await OpenDatabaseAsync();
         var books = await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM book");
 
-        var notBackup = await Client.PostAsync("/api/imports", ImportForms.Form([("notes.zip", TestZip.Of(("notes/one.md", "# One")))], source: "codex_zip"));
+        var notAnExport = await Client.PostAsync("/api/imports", ImportForms.Form([("notes.zip", TestZip.Of(("notes/one.md", "# One")))], source: "codex_zip"));
         var newer = await Client.PostAsync("/api/imports", ImportForms.Form([("newer.zip", TestZip.Of(("book.json", """{"formatVersion":99,"title":"X"}""")))], source: "codex_zip"));
         var preview = await Client.PostAsync("/api/imports/preview", ImportForms.Form([("notes.zip", TestZip.Of(("notes/one.md", "# One")))], source: "codex_zip"));
 
-        (await notBackup.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This is not a Codex backup");
-        (await newer.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This backup was made by a newer Codex");
-        (await preview.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This is not a Codex backup");
+        (await notAnExport.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This is not a Codex book export");
+        (await newer.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This book export was made by a newer Codex");
+        (await preview.ReadApiErrorAsync(HttpStatusCode.BadRequest)).Error.ShouldStartWith("This is not a Codex book export");
         (await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM book")).ShouldBe(books);
         (await db.ExecuteScalarAsync<int>("SELECT count(*)::int FROM book_import WHERE source = 'codex_zip' AND status = 'importing'")).ShouldBe(0);
     }
@@ -212,7 +212,7 @@ public class BackupRoundTripTests : ExportApiFixture
     }
 
     [Test, Order(10)]
-    public void ExportSource_WhenTheBackupIsWritten_ShouldCarryEveryInstantAtOffsetZero()
+    public void ExportSource_WhenTheExportIsWritten_ShouldCarryEveryInstantAtOffsetZero()
     {
         using var zip = new ZipArchive(new MemoryStream(_zip));
         using var reader = new StreamReader(zip.GetEntry("references.json")!.Open());
@@ -252,6 +252,52 @@ public class BackupRoundTripTests : ExportApiFixture
         var response = await Client.PostAsync("/api/imports/preview", ImportForms.Form([("good.zip", zip)], source: "codex_zip"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    // A literal book.json, with the format version and keys written before the zip was renamed an export: such files are
+    // on people's disks and must keep importing.
+    [Test]
+    public async Task Import_WhenTheZipIsFromBeforeTheRename_ShouldStillImport()
+    {
+        var zip = TestZip.Of(
+            ("book.json", """
+                {"formatVersion":1,"title":"Field Notes","subtitle":"A working diary","author":"JD","description":"Notes from the road.",
+                 "status":"revising","targetWordCount":1000,"styleGuide":"Short sentences.","seriesName":null,"seriesNumber":null,
+                 "coverPalette":"slate","citationStyle":"apa",
+                 "publication":{"citation_style":"apa","rules_name":"House rules","quote_word_limit":250,"publisher_name":"Example Press",
+                                "planned_year":2027,"print_run":1500,"formats":["print","ebook"],"territory":"World English"}}
+                """),
+            ("structure.json", """
+                {"acts":[{"id":"0197c000-0000-7000-8000-000000000001","position":"a0","title":"One","summary":null}],
+                 "chapters":[{"id":"0197c000-0000-7000-8000-000000000002","act_id":"0197c000-0000-7000-8000-000000000001","position":"a0","title":"Start","slug":"start","summary":null,"notes":null,"is_numbered":true}],
+                 "scenes":[{"id":"0197c000-0000-7000-8000-000000000003","chapter_id":"0197c000-0000-7000-8000-000000000002","position":"a0","title":"First","summary":null,"plan_notes":null,"status":"draft","import_ref":null,"file":"manuscript/scene-01.md","words":3}],
+                 "beats":[],"scene_kb":[],"beat_kb":[]}
+                """),
+            ("manuscript/scene-01.md", "Three plain words."));
+
+        // Imported twice: the second copy meets a book of that title, so it gets the suffix.
+        using var first = await Client.PostAsync("/api/imports", ImportForms.Form([("field-notes.zip", zip)], source: "codex_zip"));
+        using var response = await Client.PostAsync("/api/imports", ImportForms.Form([("field-notes.zip", zip)], source: "codex_zip"));
+
+        first.StatusCode.ShouldBe(HttpStatusCode.Created, await first.Content.ReadAsStringAsync());
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var summary = (await response.Content.ReadFromJsonAsync<ImportSummaryDto>())!;
+        (summary.Acts, summary.Chapters, summary.Scenes, summary.Words).ShouldBe((1, 1, 1, 3));
+        await using var db = await OpenDatabaseAsync();
+        var book = await db.QuerySingleAsync<(string Title, string Subtitle, string Author, string Description, string Status, int Target, string Guide, string Palette)>(
+            """
+            SELECT title, subtitle, author_name, description, status, target_word_count, style_guide, cover_palette::text
+            FROM book WHERE id = @BookId
+            """,
+            new { summary.BookId });
+        book.ShouldBe(("Field Notes (restored)", "A working diary", "JD", "Notes from the road.", "revising", 1000, "Short sentences.", "slate"));
+        var publication = await db.QuerySingleAsync<(string Style, string Rules, int Limit, string Publisher, int Year, int Run, string Formats, string Territory)>(
+            """
+            SELECT citation_style, rules_name, quote_word_limit, publisher_name, planned_year, print_run, array_to_string(formats, ','), territory
+            FROM publication_settings WHERE book_id = @BookId
+            """,
+            new { summary.BookId });
+        publication.ShouldBe(("apa", "House rules", 250, "Example Press", 2027, 1500, "print,ebook", "World English"));
     }
 
     private static Dictionary<string, int> Counts(ImportPreviewDto preview) =>

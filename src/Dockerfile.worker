@@ -44,6 +44,14 @@ RUN apt-get update \
     && tar -xzf /tmp/pandoc.tgz -C /tmp \
     && install -m 0755 "/tmp/pandoc-${PANDOC_VERSION}/bin/pandoc" /usr/local/bin/pandoc \
     && rm -rf /tmp/tectonic.tgz /tmp/pandoc.tgz "/tmp/pandoc-${PANDOC_VERSION}" /var/lib/apt/lists/*
+# pg_dump for backups, which run in this image. It has to be at least as new as the server (compose's postgres:18).
+RUN install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && . /etc/os-release \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $VERSION_CODENAME-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends postgresql-client-18 \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=sandbox /codex-sandbox /usr/local/bin/codex-sandbox
 # The toolchain string the content hash covers; src/Dockerfile sets the same value from the same pins (a test compares them).
 ENV CODEX_TOOLCHAIN="pandoc ${PANDOC_VERSION}|Tectonic ${TECTONIC_VERSION}"

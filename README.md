@@ -49,12 +49,13 @@ Version 1 is built and in use.
 |---|---|
 | Library, Plan, Write, Knowledge base, References, Settings | Built. Each has API, component and acceptance tests. |
 | Layout and print pipeline | Built. Quick preview runs in the web image. Proofs and Export for printer run in the worker image. All of them use versioned LaTeX template packages (`docs/print.md`). These features need Landlock ABI 4, see Configuration. |
-| Manuscript import and export | Built. Import reads Markdown folders, Novelcrafter zips, `.docx`, pandoc folders and Codex backups (`docs/import.md`). Export covers the printer PDF, Word, EPUB, Markdown and a source archive. |
+| Manuscript import and export | Built. Import reads Markdown folders, Novelcrafter zips, `.docx`, pandoc folders and Codex book exports (`docs/import.md`). Export covers the printer PDF, Word, EPUB, Markdown and a source archive. |
 | AI drafts | Built. Each user connects their own provider in Settings, AI. There is no server-wide key (`docs/ai-integrations.md`). |
 | Real-time updates | Built. A SignalR hub and a Postgres bridge show edits made by agents and other processes (`docs/events.md`). |
 | Sharing | Built. An owner shares a book with another user, with a role (`docs/auth.md`). |
+| Backups | Built. An admin backs up the whole installation to S3 or a folder, on a schedule (`docs/backups.md`). |
 | MCP server | Built. `/mcp` over HTTP with personal access tokens, and a stdio server (`docs/mcp.md`). |
-| Journeys J1 to J28 | Built as end-to-end tests. Keyboard-only variants exist for J1, J9 and J10 only. |
+| Journeys J1 to J29 | Built as end-to-end tests. Keyboard-only variants exist for J1, J9 and J10 only. |
 | Mobile app | The app is in `src/Codex.Mobile`. It has Plan, Write, Knowledge, Settings and Library screens. |
 | Real-time co-editing, chat, review, plugins | Not built. A reference screen for collaboration is in `design/collab.html`. |
 
@@ -115,7 +116,7 @@ Database tests start a `postgres:18` Testcontainers container unless `CODEX_TEST
 
 ## Configuration
 
-The `codex` (web) service takes the Database, First admin, Files and keys, Worker, AI, MCP and Logging groups. The `worker` service takes Database, Files and keys, Worker, Print and Logging. Set the Print group on the worker, because it runs PDF runs and has Tectonic. The web image only needs the Print variables for Quick preview and template thumbnails. `src/docker-compose.yml` shows a working set.
+The `codex` (web) service takes the Database, First admin, Files and keys, Worker, AI, MCP and Logging groups. The `worker` service takes Database, Files and keys, Worker, Backups, Print and Logging. Set the Print group on the worker, because it runs PDF runs and has Tectonic. The web image only needs the Print variables for Quick preview and template thumbnails. `src/docker-compose.yml` shows a working set.
 
 | Variable | Group | What it does | Default |
 |---|---|---|---|
@@ -124,10 +125,12 @@ The `codex` (web) service takes the Database, First admin, Files and keys, Worke
 | `CODEX_ADMIN_EMAIL` | First admin | With the password, creates the first admin on boot, or gives a password to an existing user who has none. Remove both after the first sign-in. | None |
 | `CODEX_ADMIN_PASSWORD` | First admin | Password for that admin. Both variables must be set, or neither takes effect. | None |
 | `CODEX_BLOB_ROOT` | Files and keys | Folder for uploads, renditions and exports. The web and worker containers share it. A relative path resolves against the app folder. | None. Required. |
-| `CODEX_DATA_PROTECTION_DIR` | Files and keys | Folder for the key ring that encrypts users' AI keys. Store it outside the database, so a database dump alone cannot decrypt the keys. Share it with the worker. Without it, AI keys cannot be saved. | None |
-| `CODEX_ROLE` | Worker | `web` serves the app and claims no print jobs. `worker` claims render and export jobs. `all` does both in one process. | `web` |
+| `CODEX_DATA_PROTECTION_DIR` | Files and keys | Folder for the key ring that encrypts users' AI keys. Store it outside the database, so a database dump alone cannot decrypt the keys. Share it with the worker. Without it, AI keys cannot be saved and backups cannot be set up. | None |
+| `CODEX_ROLE` | Worker | `web` serves the app and claims no print jobs. `worker` claims render and export jobs and runs backups. `all` does both in one process. | `web` |
 | `CODEX_EVENTS_LISTEN` | Worker | Whether this process listens for book events from other processes. Set `false` on the worker. The image does not set it. | `true` |
 | `CODEX_AI_ALLOW_LOCAL_ENDPOINTS` | AI | `true` lets users point an AI integration at `http://` and private-network addresses, such as Ollama or LM Studio. Codex reads it on every call. Recreate the container to apply a new value. | Off |
+| `CODEX_BACKUP_TEMP` | Backups | Existing folder for the temporary files of a backup run. How much room it needs is in [docs/backups.md](docs/backups.md#temporary-files-and-pg_dump). | The system temp folder |
+| `CODEX_BACKUP_PG_DUMP` | Backups | Path to `pg_dump`, at least as new as the server. | `pg_dump` on `PATH` (in the worker image) |
 | `CODEX_TEMPLATES_ROOT` | Print | Folder of the built-in layout template packages. A relative path resolves against the app folder. | `../../templates` (`/templates` in the images) |
 | `CODEX_TEMPLATE_CACHE` | Print | Where template packages are unpacked from their stored zip. | `codex-template-cache` in the temp folder |
 | `CODEX_RENDER_WORK` | Print | Parent folder of the per-job work folders. | `codex-render` in the temp folder |
@@ -156,7 +159,7 @@ Print features need Landlock ABI 4, which arrived in Linux 6.7. `codex-sandbox` 
 | `src/Codex.TestSupport/`, `src/Codex.UnitTest/`, `src/Codex.WebApi.Tests/`, `src/Codex.AcceptanceTests/` | Test infrastructure and the four test projects. |
 | `db/` | `schema/`, `migrations/`, `seed/`, and the `prose-corpus/` the parsers are tested against. |
 | `design/` | Design tokens (`tokens.css`, `tokens.json`) and the reference screens. Open any `screens/*.html` in a browser; there is no build step. |
-| `docs/` | `navigation.md` (screens, routes, deep links), `testing.md`, `prose-format.md`, `ai-drafts.md`. |
+| `docs/` | `navigation.md` (screens, routes, deep links), `testing.md`, `prose-format.md`, `ai-drafts.md`, `backups.md` (set-up and restore). |
 | `prompts/` | Prompt templates and the model catalogue, served by `GET /api/prompts`. |
 | `AGENTS.md` | The working rules for anyone, human or agent, changing the code: norms, where things are, banned patterns, frozen files. Read it before contributing. |
 

@@ -109,7 +109,9 @@ API.
   the book's group.
 - `ProseStore` checks access itself when it reads or locks a scene, so every feature that writes prose is covered.
 - Joining a book's SignalR group (`/hubs/book`, which requires sign-in) needs view.
-- Admins get no access to other people's books.
+- Admins get no access to other people's books in the app. Backups are the exception: an admin chooses where they go and
+  sets the passphrase, so can read every book, file and saved AI key from a backup (`backups.md`, *Who can read a
+  backup*).
 - Work that outlives its request, such as an MCP background draft, carries its user with `CurrentUser.ActAs(userId)`
   and checks the role again when it runs.
 - In code and in the UI this is *sharing*, *access* or *grant*, never *permission*, which means rights clearance in
@@ -198,8 +200,8 @@ A user created or reset by an admin has `must_change_password` set. The client t
 - `@codex/core/api/client` reports any 401 to the platform, except for the sign-in call itself; the web platform
   (`src/webPlatform.ts`) sends the page to `/login?returnUrl=…` unless it is already on `/login`.
 - `AuthGate` waits for `/api/auth/me` before rendering any other page.
-- `UserMenu` is the avatar at the right of the Library and book bars. It holds Account, Users (admins only) and Sign
-  out, and renders nothing until `/api/auth/me` has answered.
+- `UserMenu` is the avatar at the right of the Library and book bars. It holds Account, AI, Users and Backups (admins only)
+  and Sign out, and renders nothing until `/api/auth/me` has answered.
 - `/account` holds the display name, the password and **Agent access** (personal access tokens: create one with a
   name, scopes and expiry, copy it once, revoke any). `/settings/users` is the user management page; it shows each
   user's working token count and a Revoke tokens button.

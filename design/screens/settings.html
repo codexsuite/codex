@@ -14,7 +14,7 @@
   Working: autosave, series membership and number with the copy-down confirm step (#10 decision 4), the style
   guide with the series guide beside it, citation style with live examples, publisher rules with their effect on
   References, permission letter details with a live letter, series-inherited publication settings (book values win),
-  the layout template, pinned version and trim, Duplicate, Export source and Archive, and Sharing (#80): the owner,
+  the layout template, pinned version and trim, Duplicate, Export book and Archive, and Sharing (#80): the owner,
   one row per person with a role menu and Remove, Add people by exact email with a debounced lookup (match, no
   match, already has access, already covered by the series), This book and Whole series lists for a book in a
   series, the read-only list for everyone else, who gains or loses the book in the move dialog, and the page
@@ -699,10 +699,10 @@ function render() {
   </section>
 
   <section class="card danger" id="archive" data-sec="archive">
-    <div class="card-h"><div><h2>Archive &amp; export</h2><p>Copies and backups of the whole book, and taking it off the shelf.${isOwner() ? '' : ` Only ${esc(OWNER.name)}, the owner, can duplicate or archive it${canEdit() ? '' : ', and exporting needs edit access'}.`}</p></div></div>
+    <div class="card-h"><div><h2>Archive &amp; export</h2><p>Copies of the whole book, and taking it off the shelf.${isOwner() ? '' : ` Only ${esc(OWNER.name)}, the owner, can duplicate or archive it${canEdit() ? '' : ', and exporting needs edit access'}.`}</p></div></div>
     <div class="card-b">
       <div class="act-row"><div><b>Duplicate book</b><span>A new book with this one’s acts, chapters, scenes, prose, beats, Knowledge base and labels. References and their sign-offs aren’t copied, because clearance covers one book’s print run.${isOwner() ? ' People you shared this book with don’t get the copy.' : ''}</span></div><button class="btn" data-cmd="duplicate" data-owner="Only the owner can duplicate this book">${I.dup}Duplicate…</button></div>
-      <div class="act-row"><div><b>Export source</b><span>A .zip of Markdown, one file per scene with its beats as directives, plus the Knowledge base and References as JSON. Codex can import it again.</span></div><button class="btn" data-cmd="export-src">${I.down}Export .zip</button></div>
+      <div class="act-row"><div><b>Export book</b><span>A .zip of Markdown, one file per scene with its beats as directives, plus the Knowledge base and References as JSON. Codex can import it again.</span></div><button class="btn" data-cmd="export-src">${I.down}Export .zip</button></div>
       <div class="act-row"><div><b>${S.archived ? 'Restore book' : 'Archive book'}</b><span>${S.archived ? 'Puts it back on the shelf in Library, where it was.' : `Hides it from Library and ⌘K. Nothing is deleted${S.series ? `, and it keeps its place in ${esc(sr.name)} as an archived book` : ''}. Restore it from Library’s Archived list.${isOwner() && SH.book.length ? ` ${archiveLoss()}` : ''}`}</span></div>${S.archived ? `<button class="btn" data-cmd="restore" data-owner="Only the owner can restore this book">${I.undo}Restore</button>` : `<button class="btn danger" data-cmd="archive" data-owner="Only the owner can archive this book">${I.box}Archive…</button>`}</div>
     </div>
   </section>`;

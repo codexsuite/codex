@@ -15,6 +15,8 @@ public sealed class UserMenu(IPage page)
 
     public ILocator Users => page.GetByTestId(AuthTestIds.UserMenuUsers);
 
+    public ILocator Backups => page.GetByTestId(AuthTestIds.UserMenuBackups);
+
     public ILocator SignOut => page.GetByTestId(AuthTestIds.UserMenuSignOut);
 
     public async Task OpenAsync() => await Button.ClickAsync();

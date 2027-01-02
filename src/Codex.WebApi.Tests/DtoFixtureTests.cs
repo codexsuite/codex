@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Codex.Contracts.Auth;
+using Codex.Contracts.Backups;
 using Codex.Contracts.Books;
 using Codex.Contracts.Errors;
 using Codex.Contracts.Events;
@@ -34,6 +35,12 @@ public class DtoFixtureTests
     public void CreatedDeviceSessionDto_RoundTrips()
     {
         RoundTrips<CreatedDeviceSessionDto>("created-device-session.json").ShouldBeTrue();
+    }
+
+    [Test]
+    public void BackupsDto_RoundTrips()
+    {
+        RoundTrips<BackupsDto>("backups.json").ShouldBeTrue();
     }
 
     [Test]

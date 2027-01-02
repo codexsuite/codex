@@ -31,11 +31,11 @@ public static partial class ImportPreview
             var dropCaps = plan.Layout.Options?.ContainsKey(PandocFolderParser.DropCapsOption) == true ? ", drop caps on" : "";
             creates.Add(new ImportCountDto("Layout template", 1, $"Layout · {plan.Layout.Template}{dropCaps}"));
         }
-        Add(creates, "Sources", plan.Backup?.Sources ?? 0, "References");
-        Add(creates, "Cited sources", plan.Backup?.CitedSources ?? 0, "References · cited");
-        Add(creates, "Labels", plan.Backup?.LabelCount ?? 0, "Plan · labels");
-        // A backup carries the database's own word counts; the other sources are counted here.
-        var words = plan.Backup?.Words ?? scenes.Where(s => s.Prose != null).Sum(s => Word().Count(s.Prose!));
+        Add(creates, "Sources", plan.SourceArchive?.Sources ?? 0, "References");
+        Add(creates, "Cited sources", plan.SourceArchive?.CitedSources ?? 0, "References · cited");
+        Add(creates, "Labels", plan.SourceArchive?.LabelCount ?? 0, "Plan · labels");
+        // A book export carries the database's own word counts; the other sources are counted here.
+        var words = plan.SourceArchive?.Words ?? scenes.Where(s => s.Prose != null).Sum(s => Word().Count(s.Prose!));
         return new ImportPreviewDto(
             source, plan.Book.Title, plan.FileCount, words, creates,
             plan.Skipped.Select(s => new ImportSkippedDto(s.Path, s.Reason)).ToList(),

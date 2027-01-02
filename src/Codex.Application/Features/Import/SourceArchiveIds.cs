@@ -3,11 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Codex.Application.Features.Import;
 
-// A restored book is all new rows: every id in the backup gets a new one, and every place an old id appears (a foreign
+// An imported book export is all new rows: every id in it gets a new one, and every place an old id appears (a foreign
 // key in the JSON, a ::beat line or a kb:/ref:/chapter: link in the prose, a note) is rewritten to it. The ids are
-// UUIDs, so one text replace serves every column. An id that is not in the backup (a series entry the book mentioned)
+// UUIDs, so one text replace serves every column. An id that is not in the export (a series entry the book mentioned)
 // is left alone.
-public sealed partial class BackupIds
+public sealed partial class SourceArchiveIds
 {
     private readonly Dictionary<string, Guid> _map = new(StringComparer.OrdinalIgnoreCase);
 
@@ -23,9 +23,9 @@ public sealed partial class BackupIds
     [GeneratedRegex("\\n{3,}")]
     private static partial Regex BlankRuns();
 
-    public static BackupIds From(BackupData data)
+    public static SourceArchiveIds From(SourceArchiveData data)
     {
-        var ids = new BackupIds();
+        var ids = new SourceArchiveIds();
         foreach (var (file, property) in new[]
         {
             (data.Structure, "acts"), (data.Structure, "chapters"), (data.Structure, "scenes"), (data.Structure, "beats"),
@@ -50,8 +50,8 @@ public sealed partial class BackupIds
 
     public string Remap(string text) => Uuid().Replace(text, m => _map.TryGetValue(m.Value, out var id) ? id.ToString() : m.Value);
 
-    // A scene body made safe to write: links to things the backup does not hold become their words, and embed lines whose
-    // row it does not hold (figures: images are not in a backup) go. Ids are not rewritten yet.
+    // A scene body made safe to write: links to things the export does not hold become their words, and embed lines whose
+    // row it does not hold (figures: images are not in an export) go. Ids are not rewritten yet.
     public string CleanBody(string body)
     {
         var links = Link().Replace(body, UnlessKnown);
@@ -60,7 +60,7 @@ public sealed partial class BackupIds
         return tidy.Length == 0 ? string.Empty : tidy + "\n";
     }
 
-    // A link to a row the backup holds stays; any other is its words (a bare source marker has none).
+    // A link to a row the export holds stays; any other is its words (a bare source marker has none).
     private string UnlessKnown(Match link)
     {
         if (_map.ContainsKey(link.Groups[3].Value))

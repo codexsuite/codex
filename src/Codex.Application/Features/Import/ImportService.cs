@@ -21,7 +21,7 @@ public sealed class ImportService(
     ImportWriter writer,
     IAssetIntake assetIntake,
     IBookLayoutChoice layouts,
-    BackupWriter backupWriter,
+    SourceArchiveImporter sourceArchiveImporter,
     NpgsqlDataSource dataSource,
     ICurrentUser currentUser,
     IBookAccess access,
@@ -57,9 +57,9 @@ public sealed class ImportService(
             try
             {
                 var mapping = ImportPreview.From(upload.Source, plan);
-                summary = plan.Backup is null
+                summary = plan.SourceArchive is null
                     ? await writer.WriteAsync(upload.Source, plan, mapping, assets, cancellationToken)
-                    : await backupWriter.WriteAsync(upload.Source, plan, mapping, cancellationToken);
+                    : await sourceArchiveImporter.WriteAsync(upload.Source, plan, mapping, cancellationToken);
             }
             catch
             {
